@@ -51,12 +51,11 @@ jobs:
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
               hashFiles(
-                '**/build_tools/lib_pugixml.sh',
-                '**/build_tools/lib_zlib.sh',
-                '**/build_tools/lib_openssl.sh',
-                '**/build_tools/lib_brotli.sh',
-                '**/build_tools/lib_zstd.sh',
-                '**/build_tools/dependencies.txt'
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'Makefile'
               )
             }}
 
@@ -137,13 +136,12 @@ jobs:
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
               hashFiles(
-                '**/build_tools/lib_pugixml.sh',
-                '**/build_tools/lib_zlib.sh',
-                '**/build_tools/lib_openssl.sh',
-                '**/build_tools/lib_brotli.sh',
-                '**/build_tools/lib_zstd.sh',
-                '**/build_tools/install_llvm_mingw.sh',
-                '**/build_tools/dependencies.txt'
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'build_tools/install_llvm_mingw.sh',
+                'Makefile'
               )
             }}
 
@@ -192,6 +190,77 @@ jobs:
             ./bin/mercury.exe
 
   #############################################################################################
+  ####                                 Linux Builds (musl)                                 ####
+  #############################################################################################
+
+  Build-x86_64-musl:
+    runs-on: ubuntu-22.04
+    env:
+      ALPINE_VERSION: &musl-alpine-version 3.24.4
+      ARTIFACT_ARCH: x86_64
+    outputs: &musl-build-outputs
+      alpine-version: ${{ env.ALPINE_VERSION }}
+      artifact-name: mercury-${{ env.ARTIFACT_ARCH }}-musl-binaries-${{ github.run_id }}
+    steps: &musl-build-steps
+      - uses: actions/checkout@v7
+
+      - name: Cache Library Artifacts
+        uses: actions/cache@v6
+        with:
+          path: ./libs
+          key: >-
+            ${{ runner.os }}-${{ runner.arch }}-musl-alpine-${{ env.ALPINE_VERSION }}-artifacts-${{
+              hashFiles(
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'Makefile'
+              )
+            }}
+
+      - name: Build and Verify Mercury in Alpine
+        env:
+          BUILD_DEBUG: ${{ inputs.debug == true && '1' || '0' }}
+        run: |
+          docker run --rm -i \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace" \
+            --workdir /workspace \
+            --env "BUILD_USER=$(id -u):$(id -g)" \
+            --env BUILD_DEBUG \
+            --env LINUX_ONLY=1 \
+            "alpine:$ALPINE_VERSION" sh -euc '
+              apk add --no-cache bash build-base ca-certificates cmake flock grep \
+                libgcc-static linux-headers perl su-exec wget
+
+              exec su-exec "$BUILD_USER" bash -euo pipefail -s
+            ' <<'BUILD_SCRIPT'
+          if ! ./build_tools/validate_libs.sh --q; then
+            make -j"$(nproc)" libs_no_deps
+          fi
+          make -j"$(nproc)" DEBUG="$BUILD_DEBUG" linux
+
+          test -s bin/mercury-musl
+          BUILD_SCRIPT
+
+      - name: Upload Musl Binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: mercury-${{ env.ARTIFACT_ARCH }}-musl-binaries-${{ github.run_id }}
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+          path: ./bin/mercury-musl
+
+  Build-ARM64-musl:
+    runs-on: ubuntu-22.04-arm
+    env:
+      ALPINE_VERSION: *musl-alpine-version
+      ARTIFACT_ARCH: arm64
+    outputs: *musl-build-outputs
+    steps: *musl-build-steps
+
+  #############################################################################################
   ####                                  Invoke Tests                                       ####
   #############################################################################################
 
@@ -212,3 +281,19 @@ jobs:
       windows-runner: windows-11-arm
       artifact-name: mercury-arm64-binaries-${{ github.run_id }}
       debug: ${{ inputs.debug == true }}
+
+  Tests-x86_64-musl:
+    needs: Build-x86_64-musl
+    uses: ./.github/workflows/tests.yml
+    with:
+      linux-runner: ubuntu-24.04
+      alpine-version: ${{ needs.Build-x86_64-musl.outputs.alpine-version }}
+      artifact-name: ${{ needs.Build-x86_64-musl.outputs.artifact-name }}
+
+  Tests-ARM64-musl:
+    needs: Build-ARM64-musl
+    uses: ./.github/workflows/tests.yml
+    with:
+      linux-runner: ubuntu-24.04-arm
+      alpine-version: ${{ needs.Build-ARM64-musl.outputs.alpine-version }}
+      artifact-name: ${{ needs.Build-ARM64-musl.outputs.artifact-name }}

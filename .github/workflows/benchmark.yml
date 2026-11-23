@@ -134,12 +134,11 @@ jobs:
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
               hashFiles(
-                '**/build_tools/lib_pugixml.sh',
-                '**/build_tools/lib_zlib.sh',
-                '**/build_tools/lib_openssl.sh',
-                '**/build_tools/lib_brotli.sh',
-                '**/build_tools/lib_zstd.sh',
-                '**/build_tools/dependencies.txt'
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'Makefile'
               )
             }}
 

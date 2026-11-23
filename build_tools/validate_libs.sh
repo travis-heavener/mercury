@@ -95,7 +95,23 @@ fi
 
 CURRENT_GPP=$(g++ --version | head -1 | grep -oP "\d+\.\d+\.\d+" | head -1)
 
-if command -v dpkg >/dev/null 2>&1; then
+if command -v apk >/dev/null 2>&1; then
+    if [[ -z "$CURRENT_GPP" || -z "$GPP_VERSION" ]] ||
+        ! comparison=$(apk version -t "$CURRENT_GPP" "$GPP_VERSION"); then
+        comparison=""
+    fi
+    case "$comparison" in
+        "<")
+            echo "Update g++ to $GPP_VERSION or newer (currently $CURRENT_GPP)"
+            HAS_FAILED="true"
+            ;;
+        "="|">") ;;
+        *)
+            echo "Unable to compare g++ version '$CURRENT_GPP' to '$GPP_VERSION'"
+            HAS_FAILED="true"
+            ;;
+    esac
+elif command -v dpkg >/dev/null 2>&1; then
     if dpkg --compare-versions "$CURRENT_GPP" lt "$GPP_VERSION"; then
         echo "Update g++ to $GPP_VERSION or newer (currently $CURRENT_GPP)"
         HAS_FAILED="true"
