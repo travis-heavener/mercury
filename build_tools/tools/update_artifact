@@ -12,7 +12,7 @@ version="$2"
 
 mkdir -p libs
 cd libs
-exec 200>.artifacts.lock.guard
+exec 200<../build_tools/tools/update_artifact
 flock -x 200
 
 touch artifacts.lock

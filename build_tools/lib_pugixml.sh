@@ -5,13 +5,7 @@ set -e
 # CD into project directory
 cd "$(dirname "$0")/../"
 
-lockfile="/tmp/libs.lock"
-exec 200>"$lockfile"
-flock -x 200
-if [ ! -d "libs" ]; then
-    mkdir libs
-fi
-flock -u 200
+mkdir -p libs
 
 TOOLS_PATH=$(pwd)/build_tools/tools
 cd libs
@@ -19,7 +13,7 @@ LIB_PATH=$(pwd)
 
 # Clean existing
 install_dir=pugixml
-exec 201>".build-pugixml.lock"
+exec 201<"$TOOLS_PATH/../lib_pugixml.sh"
 flock -x 201
 if [[ -d "$install_dir" ]] && [ -t 0 ]; then
     read -r -p "This operation will overwrite an existing build of pugixml. Continue? [y/N] " res
