@@ -11,8 +11,8 @@ windows_dirs=(bin)
 if [ "$1" = "--ci-artifacts" ]; then
     linux_dirs=(bin/x86_64 bin/arm64)
     windows_dirs=(bin/x86_64 bin/arm64)
-elif [[ "$(uname -m)" != x86_64 ]]; then
-    echo "Local release packaging requires an x86_64 host. Use --ci-artifacts to package binaries from both build jobs." >&2
+elif [[ "$(uname -m)" != x86_64 || $(bash "$TOOLS_PATH/linux_libc") != glibc ]]; then
+    echo "Local release packaging requires an x86_64 glibc host. Use --ci-artifacts to package CI builds." >&2
     exit 1
 elif [ "$1" != "--no-build" ] && [ "$SKIP_BUILD" != "1" ]; then
     make -j$(nproc) --no-print-directory -s

@@ -1,6 +1,8 @@
 SHELL := /bin/bash
 
 HOST_ARCH := $(shell uname -m)
+LINUX_LIBC := $(shell bash build_tools/tools/linux_libc)
+LINUX_PLATFORM := linux-$(LINUX_LIBC)
 ifeq ($(HOST_ARCH),aarch64) # arm64
     WIN_PREFIX := aarch64-w64-mingw32
     WIN_CC := $(WIN_PREFIX)-clang
@@ -13,6 +15,11 @@ else # x86_64
     WIN_CC := $(WIN_PREFIX)-gcc
     WIN_CXX := $(WIN_PREFIX)-$(shell if command -v apt >/dev/null 2>&1; then echo g++-posix; else echo g++; fi)
     WIN_RUNTIME_FLAGS := -static-libstdc++ -static-libgcc -lpthread
+endif
+ifeq ($(LINUX_LIBC),musl)
+    ifeq ($(shell command -v $(WIN_CXX) 2>/dev/null),)
+        override LINUX_ONLY := 1
+    endif
 endif
 export LINUX_ONLY WIN_PREFIX WIN_CC
 
@@ -28,9 +35,10 @@ ZLIB_DIR := libs/zlib
 ZSTD_DIR := libs/zstd
 PUGIXML_DIR := libs/pugixml
 
-INCLUDE_LINUX = $(shell find libs -type d \( -name 'include' -o -name 'pugixml' \) | grep -P '(linux/include)|(pugixml)' | sed 's/^/-I/' | tr '\n' ' ')
+STATIC_LIB_DIRS := $(OPENSSL_DIR) $(BROTLI_DIR) $(ZLIB_DIR) $(ZSTD_DIR)
+INCLUDE_LINUX := $(addprefix -I,$(addsuffix /$(LINUX_PLATFORM)/include,$(STATIC_LIB_DIRS)) $(PUGIXML_DIR))
 INCLUDE_WIN = $(shell find libs -type d \( -name 'include' -o -name 'pugixml' \) | grep -P '(windows/include)|(pugixml)' | sed 's/^/-I/' | tr '\n' ' ')
-LIB_LINUX = $(shell find libs -type d -name 'lib' | grep -P 'linux/lib' | sed 's/^/-L/' | tr '\n' ' ')
+LIB_LINUX := $(addprefix -L,$(addsuffix /$(LINUX_PLATFORM)/lib,$(STATIC_LIB_DIRS)))
 LIB_WIN = $(shell find libs -type d -name 'lib' | grep -P 'windows/lib' | sed 's/^/-L/' | tr '\n' ' ')
 
 # Compiler
@@ -58,7 +66,7 @@ LIB_FLAGS := -lbrotlienc -lbrotlicommon -lz -lssl -lcrypto -lzstd
 WIN_FLAGS := -static -lcrypt32 -lws2_32 -lbcrypt -lpsapi -mconsole
 
 # Targets
-TARGET_LINUX := bin/mercury
+TARGET_LINUX := bin/mercury$(if $(filter musl,$(LINUX_LIBC)),-musl)
 TARGET_WIN := bin/mercury.exe
 
 # Debug mode
@@ -74,8 +82,8 @@ endif
 
 # Object directories
 BUILD_DIR ?= build/$(BUILD_MODE)
-OBJ_LINUX_DIR := $(BUILD_DIR)/obj/linux
-OBJ_WIN_DIR := $(BUILD_DIR)/obj/windows
+OBJ_LINUX_DIR := $(BUILD_DIR)/obj/$(LINUX_PLATFORM)/$(HOST_ARCH)
+OBJ_WIN_DIR := $(BUILD_DIR)/obj/windows/$(HOST_ARCH)
 TARGET_WIN_ICON := $(OBJ_WIN_DIR)/icon.o
 
 OBJS_LINUX := $(patsubst %.cpp, $(OBJ_LINUX_DIR)/%.o, $(SRCS))
@@ -98,7 +106,7 @@ clean:
 	@./build_tools/clean.sh
 
 clean_build:
-	@rm -rf build bin/mercury bin/mercury.exe
+	@rm -rf build bin/mercury bin/mercury-musl bin/mercury.exe
 	@echo "✅ Cleaned build artifacts."
 
 ###################################################################

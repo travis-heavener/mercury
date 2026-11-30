@@ -116,17 +116,14 @@ jobs:
               exec su-exec "$TEST_USER" sh -eu -s
             ' <<'TEST_SCRIPT'
 
-          # Install binary at path expected by integration fixtures
-          mv bin/mercury-musl bin/mercury
-
           # Configure testing environment
-          chmod +x bin/mercury
+          chmod +x bin/mercury-musl
           cp conf/default/mimes.conf conf/mimes.conf
           openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 1 \
             -keyout conf/ssl/key.pem -out conf/ssl/cert.pem -subj "/CN=localhost"
 
           # Run tests
-          python3 tests/run.py
+          MERCURY_BIN=bin/mercury-musl python3 tests/run.py
           TEST_SCRIPT
 
       - name: Dump Error Logs

@@ -3,6 +3,7 @@
 from concurrent.futures import as_completed, ThreadPoolExecutor
 from contextlib import contextmanager
 import itertools
+import os
 from pathlib import Path
 import shutil
 import signal
@@ -26,6 +27,9 @@ _ports = itertools.count(8100) # Loopback ports handed to private test instances
 
 # Returns path to compiled Mercury server binary
 def mercury_bin() -> str:
+    selected_path = os.environ.get("MERCURY_BIN")
+    if selected_path:
+        return str(ROOT_DIR / selected_path)
     return str(ROOT_DIR / "bin" / ("mercury.exe" if IS_WINDOWS else "mercury"))
 
 

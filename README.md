@@ -224,24 +224,27 @@ Developers and automated agents should reference [`AGENTS.md`](AGENTS.md) and th
 ```bash
 make clean      # Clean previous build artifacts
 make libs -j    # Install build dependencies and build static libraries
-make linux      # Compile bin/mercury
+make linux      # Compile bin/mercury OR bin/mercury-musl (see below)
 make windows    # Cross-compile bin/mercury.exe
 ```
 
-`make linux` builds for the host architecture using the local toolchain and libc. On an ARM64 Linux host, `make all` also builds Windows ARM64 when LLVM-MinGW is on `PATH`. Install the pinned toolchain before building the static libraries.
+`make linux` produces `bin/mercury` on glibc and `bin/mercury-musl` on musl. On minimal Alpine, install Bash and Make first with `apk add bash make`. Use a matching container to build for a different libc.
+
+Run `make libs` again after switching architecture or libc, or when upgrading from a lockfile that lacks a libc identifier.
+
+Use `make windows` to build `bin/mercury.exe` or `make all` to build both targets. On ARM64 and musl hosts, `make all` defaults to Linux-only if the Windows compiler is missing. To cross-build for Windows ARM64, put LLVM-MinGW on `PATH` before running `make libs`.
 
 ```bash
 bash build_tools/install_llvm_mingw.sh "$PWD/build/llvm-mingw"
 export PATH="$PWD/build/llvm-mingw/bin:$PATH"
-make -j libs
-make -j all
 ```
 
-CI builds the Linux and Windows binaries on Ubuntu 22.04 runners for x86_64 and ARM64.
+CI builds glibc and Windows binaries on Ubuntu 22.04 and builds and tests musl binaries in Alpine containers. Both use native x86_64 and ARM64 runners.
 
 - **Debug Builds**: Run `DEBUG=1 make -j -B` to compile with `-g -O0` with unoptimized debug symbols.
 - **Running Tests**: Run `python3 tests/run.py` to execute the JSON test cases and socket wire regressions (requires `brotli`, `zstandard`, `psutil`, and generated TLS certs via `make cert`).
-- **Multi-Distro Testing**: Run `make docker_tests` to execute tests across Ubuntu, Debian, Alpine, Fedora, and Arch containers.
+- **Musl Tests**: Run `MERCURY_BIN=bin/mercury-musl python3 tests/run.py` in a musl environment.
+- **Multi-Distro Testing**: Run `make docker_tests` to execute tests across various glibc containers.
 
 See [`agents/WORKFLOWS.md`](agents/WORKFLOWS.md) and [`agents/TESTING.md`](agents/TESTING.md) for complete runbooks.
 

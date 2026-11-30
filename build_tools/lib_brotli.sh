@@ -18,20 +18,22 @@ cd libs
 LIB_PATH=$(pwd)
 
 # Clean existing
-if [ -d "brotli" ]; then
-    if [ -t 0 ]; then
-        read -r -p "This operation will overwrite an existing build of Brotli. Continue? [y/N] " res
-        res=$(echo $res | tr '[:upper:]' '[:lower:]') # Lowercase
-        if [[ "$res" =~ ^(yes|y)$ ]]; then
-            rm -rf brotli
-        else
-            echo "Aborting..."
-            exit 0
-        fi
-    else
-        # No shell connected
-        rm -rf brotli
+linux_libc=$(bash "$TOOLS_PATH/linux_libc")
+install_dir="brotli/linux-$linux_libc"
+exec 201>".build-brotli.lock"
+flock -x 201
+if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "brotli/windows" ) ]] && [ -t 0 ]; then
+    read -r -p "This operation will overwrite an existing build of brotli. Continue? [y/N] " res
+    if [[ ! "${res,,}" =~ ^(yes|y)$ ]]; then
+        echo "Aborting..."
+        exit 0
     fi
+fi
+
+"$TOOLS_PATH/update_artifact" "brotli" --invalidate
+"$TOOLS_PATH/safe_rm" "$install_dir"
+if [[ "$LINUX_ONLY" != 1 ]]; then
+    "$TOOLS_PATH/safe_rm" "brotli/windows"
 fi
 
 # Fetch version
@@ -47,8 +49,7 @@ $TOOLS_PATH/safe_rm "brotli-$version-windows"
 wget -q --no-check-certificate "https://github.com/google/brotli/archive/refs/tags/v$version.tar.gz" -O "brotli-$version.tar.gz"
 echo "Fetched Brotli archive."
 
-mkdir brotli
-mkdir brotli/linux brotli/linux/include brotli/linux/lib
+mkdir -p "$install_dir/include" "$install_dir/lib"
 
 if [ "$LINUX_ONLY" != "1" ]; then
     mkdir brotli/windows brotli/windows/include brotli/windows/lib
@@ -79,8 +80,8 @@ mv "brotli-$version-linux/LICENSE" ../licenses/Brotli_LICENSE.txt
     make -j$(nproc) brotlienc brotlicommon &> /dev/null
 
     # Move library files
-    mv *.a "$LIB_PATH/brotli/linux/lib"
-    cp -r ../c/include "$LIB_PATH/brotli/linux"
+    mv *.a "$LIB_PATH/$install_dir/lib"
+    cp -r ../c/include "$LIB_PATH/$install_dir"
 ) &
 build_pids=("$!")
 

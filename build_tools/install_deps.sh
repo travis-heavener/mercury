@@ -17,6 +17,19 @@ if [[ "$LINUX_ONLY" != 1 && "$(uname -m)" == x86_64 ]]; then
 fi
 
 case "$PKG_MGR" in
+    apk)
+        apk_command=(apk)
+        if [[ "$EUID" != 0 ]]; then
+            if command -v doas >/dev/null 2>&1; then
+                apk_command=(doas apk)
+            else
+                apk_command=(sudo apk)
+            fi
+        fi
+        "${apk_command[@]}" add --no-cache \
+            bash build-base ca-certificates cmake flock grep libgcc-static linux-headers perl wget \
+            zip openssl python3 py3-brotli py3-zstandard py3-psutil php-cgi php-fpm ccache
+        ;;
     apt)
         sudo apt-get update
         zstandard_package=()

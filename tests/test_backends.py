@@ -17,7 +17,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from fastcgi_backend import FastCGIBackend
-from harness import mercury_process, ROOT_DIR
+from harness import mercury_bin, mercury_process, ROOT_DIR
 from regressions import Connection, request
 
 IS_ROOT = sys.platform == "linux" and os.geteuid() == 0
@@ -305,7 +305,7 @@ class CGIProcessTests(unittest.TestCase):
 
     # Verify server startup rejects invalid zero timeout configuration
     def test_zero_execution_timeout_is_rejected(self):
-        result = subprocess.run([str(ROOT_DIR / "bin/mercury"), "-c", self.config(timeout=0)],
+        result = subprocess.run([mercury_bin(), "-c", self.config(timeout=0)],
                                 cwd=ROOT_DIR, capture_output=True, timeout=5)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn(b"CGITimeout", result.stdout + result.stderr)

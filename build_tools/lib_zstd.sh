@@ -17,19 +17,22 @@ TOOLS_PATH=$(pwd)/build_tools/tools
 cd libs
 LIB_PATH=$(pwd)
 
-if [ -d "zstd" ]; then
-    if [ -t 0 ]; then
-        read -r -p "This operation will overwrite an existing build of Zstandard. Continue? [y/N] " res
-        res=$(echo $res | tr '[:upper:]' '[:lower:]') # Lowercase
-        if [[ "$res" =~ ^(yes|y)$ ]]; then
-            rm -rf zstd
-        else
-            echo "Aborting..."
-            exit 0
-        fi
-    else
-        rm -rf zstd
+linux_libc=$(bash "$TOOLS_PATH/linux_libc")
+install_dir="zstd/linux-$linux_libc"
+exec 201>".build-zstd.lock"
+flock -x 201
+if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "zstd/windows" ) ]] && [ -t 0 ]; then
+    read -r -p "This operation will overwrite an existing build of zstd. Continue? [y/N] " res
+    if [[ ! "${res,,}" =~ ^(yes|y)$ ]]; then
+        echo "Aborting..."
+        exit 0
     fi
+fi
+
+"$TOOLS_PATH/update_artifact" "zstd" --invalidate
+"$TOOLS_PATH/safe_rm" "$install_dir"
+if [[ "$LINUX_ONLY" != 1 ]]; then
+    "$TOOLS_PATH/safe_rm" "zstd/windows"
 fi
 
 # Fetch version
@@ -45,8 +48,7 @@ $TOOLS_PATH/safe_rm "zstd-$version.tar.gz"
 wget -q --no-check-certificate "https://github.com/meta/zstd/releases/download/v$version/zstd-$version.tar.gz"
 echo "Fetched Zstandard archive."
 
-mkdir zstd
-mkdir zstd/linux zstd/linux/include zstd/linux/lib
+mkdir -p "$install_dir/include" "$install_dir/lib"
 if [ "$LINUX_ONLY" != "1" ]; then
     mkdir zstd/windows zstd/windows/include zstd/windows/lib
 fi
@@ -69,8 +71,8 @@ ZSTD_FLAGS="ZSTD_LEGACY_SUPPORT=0 ZSTD_LIB_DECOMPRESSION=0 ZSTD_LIB_DICTBUILDER=
 (
     cd "zstd-$version-linux/lib"
     make -j$(nproc) libzstd.a $ZSTD_FLAGS 1> /dev/null
-    cp *.h "$LIB_PATH/zstd/linux/include"
-    mv libzstd.a "$LIB_PATH/zstd/linux/lib"
+    cp *.h "$LIB_PATH/$install_dir/include"
+    mv libzstd.a "$LIB_PATH/$install_dir/lib"
 ) &
 build_pids=("$!")
 

@@ -17,19 +17,22 @@ TOOLS_PATH=$(pwd)/build_tools/tools
 cd libs
 LIB_PATH=$(pwd)
 
-if [ -d "zlib" ]; then
-    if [ -t 0 ]; then
-        read -r -p "This operation will overwrite an existing build of Zlib. Continue? [y/N] " res
-        res=$(echo $res | tr '[:upper:]' '[:lower:]') # Lowercase
-        if [[ "$res" =~ ^(yes|y)$ ]]; then
-            rm -rf zlib
-        else
-            echo "Aborting..."
-            exit 0
-        fi
-    else
-        rm -rf zlib
+linux_libc=$(bash "$TOOLS_PATH/linux_libc")
+install_dir="zlib/linux-$linux_libc"
+exec 201>".build-zlib.lock"
+flock -x 201
+if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "zlib/windows" ) ]] && [ -t 0 ]; then
+    read -r -p "This operation will overwrite an existing build of zlib. Continue? [y/N] " res
+    if [[ ! "${res,,}" =~ ^(yes|y)$ ]]; then
+        echo "Aborting..."
+        exit 0
     fi
+fi
+
+"$TOOLS_PATH/update_artifact" "zlib" --invalidate
+"$TOOLS_PATH/safe_rm" "$install_dir"
+if [[ "$LINUX_ONLY" != 1 ]]; then
+    "$TOOLS_PATH/safe_rm" "zlib/windows"
 fi
 
 # Fetch version
@@ -45,8 +48,7 @@ $TOOLS_PATH/safe_rm "zlib-$version.tar.gz"
 wget -q --no-check-certificate "https://github.com/madler/zlib/releases/download/v$version/zlib-$version.tar.gz"
 echo "Fetched Zlib archive."
 
-mkdir zlib
-mkdir zlib/linux zlib/linux/include zlib/linux/lib
+mkdir -p "$install_dir/include" "$install_dir/lib"
 if [ "$LINUX_ONLY" != "1" ]; then
     mkdir zlib/windows zlib/windows/include zlib/windows/lib
 fi
@@ -69,9 +71,9 @@ mv "zlib-$version-linux/LICENSE" ../licenses/zlib_LICENSE.txt
     ./configure --static 1> /dev/null
     make -j$(nproc) libz.a &> /dev/null
 
-    cp zlib.h "$LIB_PATH/zlib/linux/include/"
-    cp zconf.h "$LIB_PATH/zlib/linux/include/"
-    mv libz.a "$LIB_PATH/zlib/linux/lib/"
+    cp zlib.h "$LIB_PATH/$install_dir/include/"
+    cp zconf.h "$LIB_PATH/$install_dir/include/"
+    mv libz.a "$LIB_PATH/$install_dir/lib/"
 ) &
 build_pids=("$!")
 
