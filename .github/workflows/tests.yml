@@ -10,10 +10,7 @@ on:
         required: true
         type: string
       windows-runner:
-        required: false
-        type: string
-      alpine-version:
-        required: false
+        required: true
         type: string
       debug:
         required: false
@@ -24,8 +21,7 @@ jobs:
   #############################################################################################
   ################                            Linux                            ################
   #############################################################################################
-  Run-Tests-Linux:
-    if: ${{ inputs.alpine-version == '' }}
+  Run-Tests-Linux-glibc:
     runs-on: ${{ inputs.linux-runner }} # <--- Use 24.04 instead of 22.04 since python3-zstandard does not have a mirror
     steps:
       - uses: actions/checkout@v7
@@ -71,70 +67,9 @@ jobs:
         run: if [ -f tests/logs/error.log ]; then cat tests/logs/error.log; fi
 
   #############################################################################################
-  ################                         Linux (musl)                        ################
-  #############################################################################################
-  Run-Tests-Linux-musl:
-    if: ${{ inputs.alpine-version != '' }}
-    runs-on: ${{ inputs.linux-runner }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Download Musl Binary
-        uses: actions/download-artifact@v7
-        with:
-          name: ${{ inputs.artifact-name }}
-          path: ./bin
-
-      - name: Verify Architecture and Musl Loader
-        shell: bash
-        run: |
-          export LC_ALL=C
-          arch=$(uname -m)
-          case "$arch" in
-            x86_64) machine='Advanced Micro Devices X86-64' ;;
-            aarch64) machine='AArch64' ;;
-            *) echo "Unsupported musl test architecture: $arch" >&2; exit 1 ;;
-          esac
-          readelf -h bin/mercury-musl | grep -E "Machine:[[:space:]]+${machine}$"
-          readelf -lW bin/mercury-musl | grep -F "[Requesting program interpreter: /lib/ld-musl-${arch}.so.1]"
-
-      - name: Run Integration Suite in Alpine
-        env:
-          ALPINE_VERSION: ${{ inputs.alpine-version }}
-        run: |
-          docker run --rm -i \
-            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace" \
-            --workdir /workspace \
-            --sysctl net.ipv6.conf.all.disable_ipv6=0 \
-            --env "TEST_USER=$(id -u):$(id -g)" \
-            "alpine:$ALPINE_VERSION" sh -euc '
-              apk add --no-cache openssl php84-cgi php84-fpm py3-brotli py3-psutil \
-                py3-zstandard python3 su-exec
-              mkdir -p /usr/local/bin
-              ln -sf /usr/bin/php-cgi84 /usr/local/bin/php-cgi
-
-              exec su-exec "$TEST_USER" sh -eu -s
-            ' <<'TEST_SCRIPT'
-
-          # Configure testing environment
-          chmod +x bin/mercury-musl
-          cp conf/default/mimes.conf conf/mimes.conf
-          openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 1 \
-            -keyout conf/ssl/key.pem -out conf/ssl/cert.pem -subj "/CN=localhost"
-
-          # Run tests
-          MERCURY_BIN=bin/mercury-musl python3 tests/run.py
-          TEST_SCRIPT
-
-      - name: Dump Error Logs
-        if: always()
-        run: if [ -f tests/logs/error.log ]; then cat tests/logs/error.log; fi
-
-  #############################################################################################
   ################                            Windows                          ################
   #############################################################################################
   Run-Tests-Windows:
-    if: ${{ inputs.windows-runner != '' }}
     runs-on: ${{ inputs.windows-runner }}
     steps:
       - uses: actions/checkout@v7

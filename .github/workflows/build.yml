@@ -284,7 +284,7 @@ jobs:
 
   Tests-x86_64-musl:
     needs: Build-x86_64-musl
-    uses: ./.github/workflows/tests.yml
+    uses: ./.github/workflows/tests-musl.yml
     with:
       linux-runner: ubuntu-24.04
       alpine-version: ${{ needs.Build-x86_64-musl.outputs.alpine-version }}
@@ -292,7 +292,7 @@ jobs:
 
   Tests-ARM64-musl:
     needs: Build-ARM64-musl
-    uses: ./.github/workflows/tests.yml
+    uses: ./.github/workflows/tests-musl.yml
     with:
       linux-runner: ubuntu-24.04-arm
       alpine-version: ${{ needs.Build-ARM64-musl.outputs.alpine-version }}
