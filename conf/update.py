@@ -201,11 +201,26 @@ def get_release_architecture() -> str:
         return "arm64"
     raise RuntimeError(f"Unsupported release architecture '{machine or 'unknown'}'")
 
-# Returns download URL and asset filename for platform and architecture
-def select_platform_asset(assets: list[dict], version_tag: str, platform_name: str, arch: str) -> tuple[str, str]:
-    _, asset_name = construct_direct_asset_url(version_tag, platform_name, arch)
+# Returns native Linux libc used to select release archive
+def get_linux_libc(arch: str) -> str:
+    try:
+        version = os.confstr("CS_GNU_LIBC_VERSION")
+    except (ValueError, OSError):
+        version = None
+    if version and version.startswith("glibc "):
+        return "glibc"
+
+    loader_arch = "aarch64" if arch == "arm64" else arch
+    if Path(f"/lib/ld-musl-{loader_arch}.so.1").is_file():
+        return "musl"
+    raise RuntimeError("Unable to identify Linux libc. Download the matching archive and use --archive.")
+
+# Returns download URL and asset filename for platform, architecture, and libc
+def select_platform_asset(assets: list[dict], version_tag: str, platform_name: str,
+                          arch: str, libc: str = "glibc") -> tuple[str, str]:
+    _, asset_name = construct_direct_asset_url(version_tag, platform_name, arch, libc)
     names = [asset_name]
-    if asset_name.startswith("Linux_"):
+    if platform_name.startswith("linux") and arch == "x86_64" and libc == "glibc":
         names.append(asset_name.replace("Linux_", "Debian_", 1))
 
     for name in names:
@@ -216,7 +231,8 @@ def select_platform_asset(assets: list[dict], version_tag: str, platform_name: s
     raise RuntimeError(f"Release '{version_tag}' has no archive for {platform_name} {arch} (expected '{asset_name}')")
 
 # Returns direct asset download URL and filename without GitHub API
-def construct_direct_asset_url(version_tag: str, platform_name: str, arch: str) -> tuple[str, str]:
+def construct_direct_asset_url(version_tag: str, platform_name: str,
+                               arch: str, libc: str = "glibc") -> tuple[str, str]:
     is_windows = platform_name in ("win32", "cygwin")
     if not is_windows and not platform_name.startswith("linux"):
         raise RuntimeError(f"Unsupported release platform '{platform_name}'")
@@ -226,7 +242,9 @@ def construct_direct_asset_url(version_tag: str, platform_name: str, arch: str) 
     version_slug = version_tag.replace(".", "_")
     prefix = "Windows" if is_windows else "Linux"
     if arch == "arm64":
-        prefix = "Mercury_ARM64"
+        prefix += "_arm64"
+    if not is_windows and libc == "musl":
+        prefix = f"Linux_musl_{arch}"
     extension = ".zip" if is_windows else ".tar.gz"
     asset_name = f"{prefix}_{version_slug}{extension}"
     url = f"https://github.com/travis-heavener/mercury/releases/download/{version_tag}/{asset_name}"
@@ -273,11 +291,15 @@ def compute_sha256(file_path: Path) -> str:
             hasher.update(chunk)
     return hasher.hexdigest()
 
-# Returns expected archive hash for version, platform, and architecture from releases.json
-def fetch_expected_release_hash(version_tag: str, platform_name: str, arch: str) -> str | None:
+# Returns expected archive hash for version, platform, architecture, and libc
+def fetch_expected_release_hash(version_tag: str, platform_name: str,
+                                arch: str, libc: str = "glibc") -> str | None:
     url = "https://mercury.wowtravis.com/releases.json"
     req = urllib.request.Request(url, headers={"User-Agent": "Mercury-Updater"})
-    target_key = "winHash" if platform_name in ("win32", "cygwin") else "linuxHash"
+    if platform_name in ("win32", "cygwin"):
+        target_key = "winHash"
+    else:
+        target_key = "linuxMuslHash" if libc == "musl" else "linuxHash"
     if arch == "arm64":
         target_key += "Arm64"
     try:
@@ -759,16 +781,17 @@ def main() -> None:
                 print("Use --force to reinstall or re-apply this release.")
                 sys.exit(0)
 
-            # Resolve archive for native host architecture
+            # Resolve archive for native host architecture and libc
             try:
                 arch = get_release_architecture()
+                libc = get_linux_libc(arch) if sys.platform.startswith("linux") else "glibc"
                 try:
                     release_info = fetch_release_info(target_version)
                 except RuntimeError:
-                    asset_url, asset_name = construct_direct_asset_url(target_version, sys.platform, arch)
+                    asset_url, asset_name = construct_direct_asset_url(target_version, sys.platform, arch, libc)
                 else:
                     asset_url, asset_name = select_platform_asset(
-                        release_info.get("assets", []), target_version, sys.platform, arch
+                        release_info.get("assets", []), target_version, sys.platform, arch, libc
                     )
             except RuntimeError as e:
                 print(f"❌ Error selecting release archive: {e}")
@@ -785,7 +808,7 @@ def main() -> None:
         if not args.skip_verify:
             actual_hash = compute_sha256(archive_path)
             if not args.archive:
-                expected_hash = fetch_expected_release_hash(target_version, sys.platform, arch)
+                expected_hash = fetch_expected_release_hash(target_version, sys.platform, arch, libc)
                 if expected_hash:
                     if actual_hash.lower() == expected_hash.lower():
                         print(f"Verified SHA-256 integrity digest ({actual_hash[:8]}...{actual_hash[-8:]})")
@@ -794,6 +817,9 @@ def main() -> None:
                         print(f"Expected: {expected_hash}")
                         print(f"Actual:   {actual_hash}")
                         sys.exit(1)
+                elif libc == "musl":
+                    print(f"❌ Integrity error: No published SHA-256 digest for {asset_name}.")
+                    sys.exit(1)
                 else:
                     print(f"SHA-256 digest: {actual_hash[:8]}...{actual_hash[-8:]} (unindexed)")
             else:

@@ -8,9 +8,11 @@ TOOLS_PATH=$(pwd)/build_tools/tools
 # Select binary directories
 linux_dirs=(bin)
 windows_dirs=(bin)
+musl_dirs=()
 if [ "$1" = "--ci-artifacts" ]; then
     linux_dirs=(bin/x86_64 bin/arm64)
     windows_dirs=(bin/x86_64 bin/arm64)
+    musl_dirs=("${linux_dirs[@]}")
 elif [[ "$(uname -m)" != x86_64 || $(bash "$TOOLS_PATH/linux_libc") != glibc ]]; then
     echo "Local release packaging requires an x86_64 glibc host. Use --ci-artifacts to package CI builds." >&2
     exit 1
@@ -31,6 +33,12 @@ for binary_dir in "${windows_dirs[@]}"; do
         exit 1
     fi
 done
+for binary_dir in "${musl_dirs[@]}"; do
+    if [ ! -s "$binary_dir/mercury-musl" ]; then
+        echo "Missing release binary: $binary_dir/mercury-musl" >&2
+        exit 1
+    fi
+done
 
 "$TOOLS_PATH/safe_rm" "temp_release"
 "$TOOLS_PATH/safe_rm" "releases"
@@ -47,8 +55,9 @@ LINUX_ARCHIVE="../releases/Linux_$RELEASE_NAME.tar.gz"
 WIN_ARCHIVE="../releases/Windows_$RELEASE_NAME.zip"
 
 # Preserve x64 asset names used by website, updater, and benchmarks
-linux_archives=("$LINUX_ARCHIVE" "../releases/Mercury_ARM64_$RELEASE_NAME.tar.gz")
-win_archives=("$WIN_ARCHIVE" "../releases/Mercury_ARM64_$RELEASE_NAME.zip")
+linux_archives=("$LINUX_ARCHIVE" "../releases/Linux_arm64_$RELEASE_NAME.tar.gz")
+win_archives=("$WIN_ARCHIVE" "../releases/Windows_arm64_$RELEASE_NAME.zip")
+musl_archives=("../releases/Linux_musl_x86_64_$RELEASE_NAME.tar.gz" "../releases/Linux_musl_arm64_$RELEASE_NAME.tar.gz")
 architectures=(x86_64 ARM64)
 
 # Prepare contents
@@ -92,6 +101,13 @@ for i in "${!linux_dirs[@]}"; do
     install -m 755 "../${linux_dirs[$i]}/mercury" "./$VERSION/bin/mercury"
     tar -czf "$archive" "$VERSION"
     echo "✅ Linux ${architectures[$i]} release archive created: ${archive:3}"
+done
+
+for i in "${!musl_dirs[@]}"; do
+    archive="${musl_archives[$i]}"
+    install -m 755 "../${musl_dirs[$i]}/mercury-musl" "./$VERSION/bin/mercury"
+    tar -czf "$archive" "$VERSION"
+    echo "✅ Linux ${architectures[$i]} musl release archive created: ${archive:3}"
 done
 
 # ==== Windows Build ====
@@ -147,9 +163,14 @@ release_hashes=()
     for i in "${!linux_dirs[@]}"; do
         linux_hash=$(sha256sum "${linux_archives[$i]}")
         win_hash=$(sha256sum "${win_archives[$i]}")
-        printf '| Linux %s | `%s` | `%s` |\n' "${architectures[$i]}" "${linux_archives[$i]##*/}" "${linux_hash%% *}"
+        printf '| Linux %s (glibc) | `%s` | `%s` |\n' "${architectures[$i]}" "${linux_archives[$i]##*/}" "${linux_hash%% *}"
         printf '| Windows %s | `%s` | `%s` |\n' "${architectures[$i]}" "${win_archives[$i]##*/}" "${win_hash%% *}"
         release_hashes+=("${linux_hash%% *}" "${win_hash%% *}")
+    done
+    for i in "${!musl_dirs[@]}"; do
+        musl_hash=$(sha256sum "${musl_archives[$i]}")
+        printf '| Linux %s (musl) | `%s` | `%s` |\n' "${architectures[$i]}" "${musl_archives[$i]##*/}" "${musl_hash%% *}"
+        release_hashes+=("${musl_hash%% *}")
     done
 } >> "$SUMMARY_FILE"
 

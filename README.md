@@ -96,7 +96,9 @@ Comparison uses Apache as baseline when present, otherwise Nginx.
 
 Download the latest release archive from [mercury.wowtravis.com](https://mercury.wowtravis.com) or the [Releases](https://github.com/travis-heavener/mercury/releases) page.
 
-For ARM64, choose the `Mercury_ARM64_<version>.tar.gz` archive for Linux or `Mercury_ARM64_<version>.zip` for Windows on GitHub Releases.
+For ARM64, choose `Linux_arm64_<version>.tar.gz` for glibc Linux or `Windows_arm64_<version>.zip` for Windows on GitHub Releases.
+
+On Alpine and other musl distributions, download `Linux_musl_x86_64_<version>.tar.gz` or `Linux_musl_arm64_<version>.tar.gz` from GitHub Releases and use the updater bundled with that archive.
 
 - **Linux**: `./bin/mercury [options]`
 - **Windows**: `bin\mercury.exe [options]`

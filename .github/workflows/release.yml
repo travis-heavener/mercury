@@ -25,7 +25,7 @@ jobs:
           token: ${{ github.token }}
           sha: ${{ github.sha }}
           branch: main
-          artifact-prefixes: '["mercury-x86_64-binaries-", "mercury-arm64-binaries-"]'
+          artifact-prefixes: '["mercury-x86_64-binaries-", "mercury-arm64-binaries-", "mercury-x86_64-musl-binaries-", "mercury-arm64-musl-binaries-"]'
 
   release-build:
     needs: check-cache
@@ -81,6 +81,22 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ env.BUILD_RUN_ID }}
 
+      - name: Download x86_64 Musl Binary
+        uses: actions/download-artifact@v7
+        with:
+          name: mercury-x86_64-musl-binaries-${{ env.BUILD_RUN_ID }}
+          path: ./bin/x86_64
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+
+      - name: Download ARM64 Musl Binary
+        uses: actions/download-artifact@v7
+        with:
+          name: mercury-arm64-musl-binaries-${{ env.BUILD_RUN_ID }}
+          path: ./bin/arm64
+          github-token: ${{ github.token }}
+          run-id: ${{ env.BUILD_RUN_ID }}
+
       # Run release builder
       - name: Make Release
         run: bash ./build_tools/release.sh --ci-artifacts
@@ -126,8 +142,10 @@ jobs:
           ARCHIVES=(
             "./releases/Linux_$RELEASE_NAME.tar.gz"
             "./releases/Windows_$RELEASE_NAME.zip"
-            "./releases/Mercury_ARM64_$RELEASE_NAME.tar.gz"
-            "./releases/Mercury_ARM64_$RELEASE_NAME.zip"
+            "./releases/Linux_arm64_$RELEASE_NAME.tar.gz"
+            "./releases/Windows_arm64_$RELEASE_NAME.zip"
+            "./releases/Linux_musl_x86_64_$RELEASE_NAME.tar.gz"
+            "./releases/Linux_musl_arm64_$RELEASE_NAME.tar.gz"
           )
 
           # Determine if this is a pre-release (v0.*.*)

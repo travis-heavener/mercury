@@ -6,6 +6,8 @@ Validates version parsing, process detection, XML configuration reconciliation,
 pre-flight syntax verification, and atomic rollback in conf/update.py.
 """
 
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 import shutil
 import sys
@@ -79,20 +81,66 @@ class TestUpdateUtility(unittest.TestCase):
     def test_select_platform_asset_with_both_architectures(self):
         tag = "v1.2.3"
         cases = [
-            ("linux", "arm64", "Mercury_ARM64_v1_2_3.tar.gz"),
-            ("win32", "arm64", "Mercury_ARM64_v1_2_3.zip"),
-            ("linux", "x86_64", "Linux_v1_2_3.tar.gz"),
-            ("win32", "x86_64", "Windows_v1_2_3.zip"),
+            ("linux", "arm64", "glibc", "Linux_arm64_v1_2_3.tar.gz"),
+            ("win32", "arm64", "glibc", "Windows_arm64_v1_2_3.zip"),
+            ("linux", "x86_64", "glibc", "Linux_v1_2_3.tar.gz"),
+            ("win32", "x86_64", "glibc", "Windows_v1_2_3.zip"),
+            ("linux", "x86_64", "musl", "Linux_musl_x86_64_v1_2_3.tar.gz"),
+            ("linux", "arm64", "musl", "Linux_musl_arm64_v1_2_3.tar.gz"),
         ]
-        assets = [{"name": name, "browser_download_url": f"https://example.com/{name}"} for _, _, name in cases]
-        for platform_name, arch, name in cases:
-            with self.subTest(platform=platform_name, arch=arch):
+        assets = [{"name": name, "browser_download_url": f"https://example.com/{name}"} for _, _, _, name in cases]
+        for platform_name, arch, libc, name in cases:
+            with self.subTest(platform=platform_name, arch=arch, libc=libc):
                 expected = (f"https://example.com/{name}", name)
-                self.assertEqual(update.select_platform_asset(assets, tag, platform_name, arch), expected)
-                self.assertEqual(update.construct_direct_asset_url(tag, platform_name, arch)[1], name)
+                self.assertEqual(update.select_platform_asset(assets, tag, platform_name, arch, libc), expected)
+                self.assertEqual(update.construct_direct_asset_url(tag, platform_name, arch, libc)[1], name)
                 other_assets = [asset for asset in assets if asset["name"] != name]
                 with self.assertRaisesRegex(RuntimeError, "has no archive"):
-                    update.select_platform_asset(other_assets, tag, platform_name, arch)
+                    update.select_platform_asset(other_assets, tag, platform_name, arch, libc)
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Requires Linux confstr support")
+    def test_get_linux_libc(self):
+        with patch.object(update.os, "confstr", return_value="glibc 2.35"):
+            self.assertEqual(update.get_linux_libc("x86_64"), "glibc")
+        with patch.object(update.os, "confstr", side_effect=ValueError), patch.object(update, "Path") as path:
+            path.return_value.is_file.return_value = True
+            self.assertEqual(update.get_linux_libc("arm64"), "musl")
+            path.assert_called_once_with("/lib/ld-musl-aarch64.so.1")
+            path.return_value.is_file.return_value = False
+            with self.assertRaisesRegex(RuntimeError, "Unable to identify Linux libc"):
+                update.get_linux_libc("x86_64")
+
+    def test_musl_update_requires_published_checksum(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            config = root / "mercury.conf"
+            config.touch()
+            args = ["update.py", "--root", directory, "--config", str(config), "--version", "v1.2.3"]
+            asset = "Linux_musl_arm64_v1_2_3.tar.gz"
+            url = f"https://example.com/{asset}"
+            release = {"assets": [{"name": asset, "browser_download_url": url}]}
+            output = StringIO()
+            with (
+                patch.object(update.sys, "argv", args),
+                patch.object(update.sys, "platform", "linux"),
+                patch.object(update, "is_mercury_running", return_value=False),
+                patch.object(update, "get_current_version", return_value="v1.2.2"),
+                patch.object(update, "get_release_architecture", return_value="arm64"),
+                patch.object(update, "get_linux_libc", return_value="musl"),
+                patch.object(update, "fetch_release_info", return_value=release),
+                patch.object(update, "download_file") as download,
+                patch.object(update, "compute_sha256", return_value="a" * 64),
+                patch.object(update, "fetch_expected_release_hash", return_value=None) as fetch_hash,
+                patch.object(update, "extract_archive") as extract,
+                redirect_stdout(output),
+                self.assertRaises(SystemExit) as raised,
+            ):
+                update.main()
+            self.assertEqual(raised.exception.code, 1)
+            self.assertIn(f"No published SHA-256 digest for {asset}", output.getvalue())
+            self.assertEqual(download.call_args.args[0], url)
+            fetch_hash.assert_called_once_with("v1.2.3", "linux", "arm64", "musl")
+            extract.assert_not_called()
 
     def test_select_legacy_debian_asset(self):
         name = "Debian_v0_29_2.tar.gz"
@@ -153,6 +201,8 @@ class TestUpdateUtility(unittest.TestCase):
             '        "linuxHash": "11109bd69ce1e2a685d7290d9e5d10c3dcd5804ebc566f9f06b4eb80b9f192ab",\n'
             '        "winHash": "8cc8355d9866964a1ed9b5ad0f947c190212f412d4506b050217fe1887967312",\n'
             '        "linuxHashArm64": "linux-arm64-hash",\n'
+            '        "linuxMuslHash": "linux-musl-hash",\n'
+            '        "linuxMuslHashArm64": "linux-musl-arm64-hash",\n'
             '        "winHashArm64": "win-arm64-hash"\n'
             '    },\n'
             '    {\n'
@@ -178,6 +228,9 @@ class TestUpdateUtility(unittest.TestCase):
             self.assertEqual(win_hash, "8cc8355d9866964a1ed9b5ad0f947c190212f412d4506b050217fe1887967312")
             self.assertEqual(update.fetch_expected_release_hash("v0.35.0", "linux", "arm64"), "linux-arm64-hash")
             self.assertEqual(update.fetch_expected_release_hash("v0.35.0", "win32", "arm64"), "win-arm64-hash")
+            self.assertEqual(update.fetch_expected_release_hash("v0.35.0", "linux", "x86_64", "musl"), "linux-musl-hash")
+            self.assertEqual(update.fetch_expected_release_hash("v0.35.0", "linux", "arm64", "musl"), "linux-musl-arm64-hash")
+            self.assertIsNone(update.fetch_expected_release_hash("v0.34.0", "linux", "x86_64", "musl"))
             self.assertIsNone(update.fetch_expected_release_hash("v0.34.0", "linux", "arm64"))
         finally:
             update.urllib.request.urlopen = orig_urlopen

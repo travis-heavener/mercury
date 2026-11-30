@@ -3,7 +3,8 @@ from sys import argv
 import time
 
 def main(version_full: str, linux_hash: str, win_hash: str,
-         linux_arm64_hash: str = "", win_arm64_hash: str = ""):
+         linux_arm64_hash: str = "", win_arm64_hash: str = "",
+         linux_musl_hash: str = "", linux_musl_arm64_hash: str = ""):
     version = version_full.replace("Mercury ", "")
 
     # Load existing JSON
@@ -26,6 +27,10 @@ def main(version_full: str, linux_hash: str, win_hash: str,
         release["linuxHashArm64"] = linux_arm64_hash
     if win_arm64_hash:
         release["winHashArm64"] = win_arm64_hash
+    if linux_musl_hash:
+        release["linuxMuslHash"] = linux_musl_hash
+    if linux_musl_arm64_hash:
+        release["linuxMuslHashArm64"] = linux_musl_arm64_hash
     releases_json.insert(0, release)
 
     # Update file
