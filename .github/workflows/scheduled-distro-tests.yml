@@ -1,3 +1,24 @@
+###
+# 
+# This workflow tests individual distros via Docker containers
+#   to prevent distro drift over time. Currently, build-linux
+#   (the job that runs beside Build & Test's workflow_call) is
+#   run on x86_64.
+# 
+# It also invokes the Build & Test workflow to test the main
+#   runners (e.g. Ubuntu, Alpine container, Windows),
+#   architectures (x86_64 vs arm64), and Linux libc
+#   (glibc vs musl).
+# 
+# It does NOT cache libraries in the build-linux job
+#   intentionally, since the time cost on linux-only builds
+#   is approx. 90 seconds and is irrelevant on a scheduled
+#   job.
+# 
+#   - Travis Heavener (December 2, 2026)
+# 
+###
+
 name: Weekly Distro Tests
 
 on:
@@ -46,7 +67,7 @@ jobs:
           - archlinux:latest
           - kalilinux/kali-rolling
           - fedora:43
-          - rockylinux:9
+          - rockylinux:10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v7

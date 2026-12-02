@@ -19,7 +19,7 @@ distros=(
     archlinux:latest
     kalilinux/kali-rolling
     fedora:43
-    rockylinux:9 # CentOS 8+ & REHL replacement
+    rockylinux:10 # CentOS 8+ & REHL replacement
 )
 
 # Allow CI to run one distro per matrix job
