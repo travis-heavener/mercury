@@ -10,6 +10,7 @@ import gzip
 import os
 import socket
 import ssl
+import subprocess
 import sys
 
 
@@ -461,6 +462,15 @@ def run_wire_regressions(host, host_v6, port, tls_port):
                     passed_in_transport += 1
                 except Exception as error:
                     print(f"[Regression failure] {test.__name__} {address} TLS={tls}: {error}")
+                    if sys.platform == "win32" and getattr(error, "winerror", None) == 10055:
+                        try:
+                            subprocess.run(
+                                ["powershell", "-NoProfile", "-File",
+                                 os.path.join(os.path.dirname(__file__), "windows_socket_diagnostics.ps1")],
+                                timeout=30, check=False
+                            )
+                        except (OSError, subprocess.TimeoutExpired) as diagnostic_error:
+                            print(f"[Diagnostics] Socket snapshot failed: {diagnostic_error}")
             return passed_in_transport
 
         passed = 0

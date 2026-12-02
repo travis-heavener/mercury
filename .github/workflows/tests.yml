@@ -135,6 +135,18 @@ jobs:
           # Exit with test suite's status code
           exit $status
 
+      # Collect socket resource snapshot on either Windows architecture
+      - name: Collect Windows Socket Diagnostics
+        if: ${{ failure() }}
+        shell: pwsh
+        run: |
+          try {
+            & ./tests/windows_socket_diagnostics.ps1
+          } catch {
+            Write-Warning "Socket diagnostics failed: $_"
+          }
+          exit 0
+
       # Collect any crash diagnostics, if failed
       - name: Collect Crash Diagnostics
         if: ${{ failure() && runner.arch == 'X64' }}
