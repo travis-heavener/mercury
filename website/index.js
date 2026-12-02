@@ -27,7 +27,7 @@ document.addEventListener("DOMContentLoaded", () => {
         updateDistroView();
     }
 
-    for (const id of ["windows-arch", "linux-platform"]) {
+    for (const id of ["windows-arch", "linux-platform", "latest-linux-platform"]) {
         document.getElementById(id)?.addEventListener("change", () => handleReleaseJSON(cachedReleases));
     }
 
@@ -276,7 +276,15 @@ const handleReleaseJSON = (releases) => {
 
         const pLinuxBtn = document.querySelector("#latest-release-div a.linux");
         if (pLinuxBtn) {
-            pLinuxBtn.href = downloadPrefix + name + `/${getLinuxPrefix(name)}_` + name.replaceAll(".", "_") + ".tar.gz";
+            const pLatestSelect = document.getElementById("latest-linux-platform");
+            for (const option of pLatestSelect.options) {
+                const [hashKey] = linuxTargets[option.value];
+                option.disabled = option.value !== "glibc-x86_64" && !latest[hashKey];
+            }
+            if (pLatestSelect.selectedOptions[0].disabled) pLatestSelect.value = "glibc-x86_64";
+            const [, prefix] = linuxTargets[pLatestSelect.value];
+            pLinuxBtn.href = downloadPrefix + name + `/${prefix || getLinuxPrefix(name)}_` + name.replaceAll(".", "_") + ".tar.gz";
+            pLinuxBtn.querySelector(".btn-sub-text").textContent = pLatestSelect.selectedOptions[0].textContent + " (.tar.gz)";
         }
     }
 };
