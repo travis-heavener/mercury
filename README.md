@@ -204,6 +204,22 @@ python conf\update.py
 
 The updater safely stages the latest release in an isolated temporary directory, creates a timestamped backup of your configuration (`conf/mercury.conf.bak.<timestamp>`), reconciles any newly introduced XML settings without overwriting your custom ports, rules, or security salts, validates the updated binary syntax w/ `-t`, and automatically rolls back if syntax verification fails.
 
+#### Upgrading to v0.42.0 from an earlier release
+
+Earlier updaters can detect v0.42.0, but they select the first archive for your operating system. Now that each operating system has multiple archives, use `--archive` for this one-time upgrade to select the x64 build explicitly.
+
+Stop Mercury, download `Linux_v0_42_0.tar.gz` (x86_64 glibc) or `Windows_v0_42_0.zip` (x64) from the [v0.42.0 release](https://github.com/travis-heavener/mercury/releases/tag/v0.42.0), and compare the archive's SHA-256 digest with the release notes. Then run the appropriate command from your existing Mercury installation, replacing the example path with the location of the downloaded archive:
+
+```bash
+# Linux
+python3 conf/update.py --archive /path/to/Linux_v0_42_0.tar.gz
+
+# Windows
+python conf\update.py --archive "C:\path\to\Windows_v0_42_0.zip"
+```
+
+Extract the verified archive and copy its `conf/update.py` over the copy in your existing installation. The older updater leaves that file in place during an upgrade. Use the new copy for future automatic updates. It selects the archive for your architecture and, on Linux, your libc.
+
 ### Troubleshooting
 
 - **Linux (glibc mismatch)**: Prebuilt binaries are compiled against glibc 2.35 (Ubuntu 22.04). If you encounter `SIGFPE` or dynamic loader errors on older distributions, build from source via `make linux`.
