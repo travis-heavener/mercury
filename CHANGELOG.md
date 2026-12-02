@@ -1,6 +1,6 @@
 # Changelog
 
-## [0.42.0] - 2026-12-01
+## [0.42.0] - 2026-12-02
 - Added: ARM64 builds for Linux & Windows, with dedicated GitHub CI workflow to run the same test suite as x86_64 (#548)
 - Added: musl libc support for Linux x86_64 and ARM64, including Alpine CI tests, release archives, and updater selection (#549)
 - Changed: Zstandard bump from v1.5.7 to v1.6.0
