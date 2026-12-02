@@ -1,0 +1,10 @@
+name: Weekly Distro Tests
+
+on:
+  workflow_dispatch:
+
+jobs:
+  placeholder:
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo "Weekly distro tests are available on the development branch."
