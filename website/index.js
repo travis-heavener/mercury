@@ -8,6 +8,7 @@ const MAX_DISPLAYED_RELEASES = 5;
 
 // Used to cache agent markdown content
 let cachedAgentText = "";
+let cachedReleases = [];
 
 // Initialize DOM bindings on document ready
 document.addEventListener("DOMContentLoaded", () => {
@@ -24,6 +25,10 @@ document.addEventListener("DOMContentLoaded", () => {
     if (pDistroSelect) {
         pDistroSelect.addEventListener("change", updateDistroView);
         updateDistroView();
+    }
+
+    for (const id of ["windows-arch", "linux-platform"]) {
+        document.getElementById(id)?.addEventListener("change", () => handleReleaseJSON(cachedReleases));
     }
 
     // Bind navigation anchors to switch distro delivery mode
@@ -98,6 +103,8 @@ const updateDistroView = () => {
 
     const val = (pDistroSelect.value || "").toString().trim();
     const pScrollContainer = pLinuxTable.closest(".table-scroll-container") || pLinuxTable;
+    const pPlatformSelector = document.getElementById("linux-platform-selector");
+    if (pPlatformSelector) pPlatformSelector.style.display = val === "download" ? "" : "none";
 
     if (val === "download") {
         pScrollContainer.style.display = "";
@@ -196,6 +203,18 @@ const handleReleaseJSON = (releases) => {
     const pWinTbody = document.querySelector("#downloads-windows-table > tbody");
     const pLinuxTbody = document.querySelector("#downloads-linux-table > tbody");
     if (!pWinTbody || !pLinuxTbody || !releases || releases.length === 0) return;
+    cachedReleases = releases;
+    pWinTbody.replaceChildren();
+    pLinuxTbody.replaceChildren();
+    const windowsArch = document.getElementById("windows-arch").value;
+    const linuxPlatform = document.getElementById("linux-platform").value;
+    const linuxTargets = {
+        "glibc-x86_64": ["linuxHash", null],
+        "glibc-arm64": ["linuxHashArm64", "Linux_arm64"],
+        "musl-x86_64": ["linuxMuslHash", "Linux_musl_x86_64"],
+        "musl-arm64": ["linuxMuslHashArm64", "Linux_musl_arm64"]
+    };
+    const [linuxKey, linuxPrefix] = linuxTargets[linuxPlatform];
 
     // Filter to most recent releases
     const recent = releases.slice(0, MAX_DISPLAYED_RELEASES);
@@ -205,12 +224,12 @@ const handleReleaseJSON = (releases) => {
         const item = recent[i];
         const name = item.name;
         const date = item.date;
-        const winHash = item.winHash || "";
-        const linuxHash = item.linuxHash || "";
+        const winHash = item[windowsArch === "arm64" ? "winHashArm64" : "winHash"] || "";
+        const linuxHash = item[linuxKey] || "";
 
         // Resolve asset filenames and download URLs
-        const winSuffix = "Windows_" + name.replaceAll(".", "_") + ".zip";
-        const linuxSuffix = `${getLinuxPrefix(name)}_` + name.replaceAll(".", "_") + ".tar.gz";
+        const winSuffix = (windowsArch === "arm64" ? "Windows_arm64_" : "Windows_") + name.replaceAll(".", "_") + ".zip";
+        const linuxSuffix = `${linuxPrefix || getLinuxPrefix(name)}_` + name.replaceAll(".", "_") + ".tar.gz";
         const winUrl = downloadPrefix + name + "/" + winSuffix;
         const linuxUrl = downloadPrefix + name + "/" + linuxSuffix;
 
@@ -225,8 +244,16 @@ const handleReleaseJSON = (releases) => {
         const pWinRow = genRow(name, timeString, winUrl, winSuffix, winShortHash, winHash);
         const pLinuxRow = genRow(name, timeString, linuxUrl, linuxSuffix, linuxShortHash, linuxHash);
 
-        pWinTbody.appendChild(pWinRow);
-        pLinuxTbody.appendChild(pLinuxRow);
+        if (windowsArch === "x64" || winHash) pWinTbody.appendChild(pWinRow);
+        if (linuxPlatform === "glibc-x86_64" || linuxHash) pLinuxTbody.appendChild(pLinuxRow);
+    }
+
+    for (const tbody of [pWinTbody, pLinuxTbody]) {
+        if (!tbody.children.length) {
+            const row = document.createElement("tr");
+            row.innerHTML = '<td colspan="4">No matching binaries in recent releases.</td>';
+            tbody.appendChild(row);
+        }
     }
 
     // Attach click listeners to all hash digest elements

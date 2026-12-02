@@ -138,6 +138,15 @@
                     </div>
                     <h3><a href="https://github.com/travis-heavener/mercury/releases" target="_blank" rel="noopener">View All Releases</a></h3>
                 </div>
+                <div class="platform-selector">
+                    <label for="windows-arch">Architecture:</label>
+                    <div class="custom-select-wrapper">
+                        <select id="windows-arch">
+                            <option value="x64">x64</option>
+                            <option value="arm64">ARM64</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="table-scroll-container">
                     <table id="downloads-windows-table">
                         <thead>
@@ -174,6 +183,17 @@
                     </div>
                 </div>
 
+                <div class="platform-selector" id="linux-platform-selector">
+                    <label for="linux-platform">Linux binary:</label>
+                    <div class="custom-select-wrapper">
+                        <select id="linux-platform">
+                            <option value="glibc-x86_64">x86_64 (glibc)</option>
+                            <option value="glibc-arm64">ARM64 (glibc)</option>
+                            <option value="musl-x86_64">x86_64 (musl)</option>
+                            <option value="musl-arm64">ARM64 (musl)</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="table-scroll-container">
                     <table id="downloads-linux-table">
                         <thead>

@@ -696,7 +696,7 @@ tbody tr:last-child td {
  ******************************************************************************/
 
 /* Method dropdown container */
-#distro-selector {
+#distro-selector, .platform-selector {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -711,7 +711,7 @@ tbody tr:last-child td {
     border-radius: var(--theme-radius-md);
 }
 
-#distro-selector label {
+#distro-selector label, .platform-selector label {
     color: var(--theme-text-secondary);
     font-size: 0.9rem;
     font-weight: 600;
@@ -721,7 +721,7 @@ tbody tr:last-child td {
     position: relative;
 }
 
-#distro-select {
+#distro-select, .platform-selector select {
     padding: 0.5rem 1rem;
 
     background-color: var(--theme-surface);
@@ -737,7 +737,7 @@ tbody tr:last-child td {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-#distro-select:focus {
+#distro-select:focus, .platform-selector select:focus {
     border-color: var(--theme-accent);
     box-shadow: 0 0 0 3px var(--theme-accent-lite);
 }
@@ -1054,7 +1054,7 @@ footer a:hover {
     }
 
     /* Distro method selector */
-    #distro-selector {
+    #distro-selector, .platform-selector {
         flex-direction: column;
         align-items: stretch;
         gap: 0.65rem;
