@@ -73,6 +73,8 @@ class BenchmarkResults:
     tool_used: str
     trials: int = 5
     worker_thread_limit: int = 0
+    linux_libc: str = ""
+    distro_name: str = ""
     skipped_servers: List[str] = field(default_factory=list)
     summaries: Dict[str, ServerSummary] = field(default_factory=dict)
     raw_trials: List[TrialMetrics] = field(default_factory=list)
@@ -1255,15 +1257,11 @@ class OutputFormatter:
             )
             platform_header = f"Windows ({arch})"
         else:
-            distro_desc = ""
-            if hasattr(platform, "freedesktop_os_release"):
-                try:
-                    distro_desc = platform.freedesktop_os_release().get("PRETTY_NAME", "")
-                except Exception:
-                    distro_desc = ""
+            distro_desc = results.distro_name
             if not distro_desc:
                 distro_desc = f"{platform.system()} {platform.release()}"
-            platform_header = f"Linux ({distro_desc} {results.cpu_architecture})"
+            libc = f", {results.linux_libc}" if results.linux_libc else ""
+            platform_header = f"Linux ({distro_desc} {results.cpu_architecture}{libc})"
 
         lines = [
             f"#### {platform_header}",
@@ -1558,6 +1556,24 @@ class BenchmarkSuite:
         if not summaries:
             raise RuntimeError("No servers were benchmarked")
 
+        # Record distribution and C library for reproducible result labels
+        distro_name = ""
+        linux_libc = ""
+        if sys.platform.startswith("linux"):
+            try:
+                distro_name = platform.freedesktop_os_release().get("PRETTY_NAME", "")
+            except (AttributeError, OSError):
+                pass
+            try:
+                if (os.confstr("CS_GNU_LIBC_VERSION") or "").startswith("glibc "):
+                    linux_libc = "glibc"
+            except (AttributeError, ValueError, OSError):
+                pass
+            if not linux_libc and glob.glob("/lib/ld-musl-*.so.1"):
+                linux_libc = "musl"
+            if not linux_libc:
+                linux_libc = "unknown libc"
+
         # Package full benchmark results
         results = BenchmarkResults(
             timestamp=time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
@@ -1572,6 +1588,8 @@ class BenchmarkSuite:
             tool_used=self.tool,
             trials=self.trials,
             worker_thread_limit=ServerSupervisor.worker_threads_for(self.concurrency),
+            linux_libc=linux_libc,
+            distro_name=distro_name,
             skipped_servers=skipped_servers,
             summaries=summaries,
             raw_trials=raw_trials,

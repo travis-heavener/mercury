@@ -30,6 +30,7 @@ on:
         type: string
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
@@ -88,98 +89,114 @@ jobs:
           echo "release_tag=$target_tag" >> "$GITHUB_OUTPUT"
           echo "Benchmark target: $target_tag" >> "$GITHUB_STEP_SUMMARY"
 
-  # Build both platform binaries on Linux using existing MinGW toolchain
-  build-source:
-    name: Build Source Binaries (build target only)
+  find-source:
     needs: resolve-target
     if: needs.resolve-target.outputs.release_tag == 'build'
-    runs-on: ubuntu-22.04
-    permissions:
-      actions: read
-      contents: read
-    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    outputs:
+      hit: ${{ steps.find.outputs.hit }}
+      run-id: ${{ steps.find.outputs.run-id }}
     steps:
       - uses: actions/checkout@v7
-        with:
-          ref: ${{ github.sha }}
-
-      # Reuse successful x86_64 build for selected commit
-      - name: Find Existing Tested Build
-        id: find-build
+      - id: find
         uses: ./.github/actions/find-tested-build
         with:
           token: ${{ github.token }}
           sha: ${{ github.sha }}
-          artifact-prefixes: '["mercury-x86_64-binaries-"]'
+          artifact-prefixes: '["mercury-x86_64-binaries-", "mercury-arm64-binaries-", "mercury-x86_64-musl-binaries-", "mercury-arm64-musl-binaries-"]'
 
-      - name: Download Tested Binaries
-        if: steps.find-build.outputs.hit == 'true'
+  build-source:
+    needs: [resolve-target, find-source]
+    if: needs.resolve-target.outputs.release_tag == 'build' && needs.find-source.outputs.hit == 'false'
+    uses: ./.github/workflows/build.yml
+
+  prepare-target:
+    needs: [resolve-target, find-source, build-source]
+    if: >-
+      ${{ !cancelled() && needs.resolve-target.result == 'success' &&
+          (needs.resolve-target.outputs.release_tag != 'build' ||
+           (needs.find-source.result == 'success' &&
+            (needs.find-source.outputs.hit == 'true' || needs.build-source.result == 'success'))) }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux-x86_64-glibc
+            bundle: mercury-x86_64-binaries-
+            binary: mercury
+          - target: linux-arm64-glibc
+            bundle: mercury-arm64-binaries-
+            binary: mercury
+          - target: linux-x86_64-musl
+            bundle: mercury-x86_64-musl-binaries-
+            binary: mercury-musl
+          - target: linux-arm64-musl
+            bundle: mercury-arm64-musl-binaries-
+            binary: mercury-musl
+          - target: windows-x64
+            bundle: mercury-x86_64-binaries-
+            binary: mercury.exe
+          - target: windows-arm64
+            bundle: mercury-arm64-binaries-
+            binary: mercury.exe
+    env:
+      RELEASE_TAG: ${{ needs.resolve-target.outputs.release_tag }}
+      BUILD_RUN_ID: ${{ needs.find-source.outputs.run-id || github.run_id }}
+      TARGET: ${{ matrix.target }}
+      BINARY: ${{ matrix.binary }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download Source Artifact
+        if: env.RELEASE_TAG == 'build'
         uses: actions/download-artifact@v7
         with:
-          name: mercury-x86_64-binaries-${{ steps.find-build.outputs.run-id }}
-          path: ./bin
+          name: ${{ matrix.bundle }}${{ env.BUILD_RUN_ID }}
+          path: source-binaries
           github-token: ${{ github.token }}
-          run-id: ${{ steps.find-build.outputs.run-id }}
-
-      - name: Make Linux Binary Executable
-        if: steps.find-build.outputs.hit == 'true'
-        run: chmod +x bin/mercury
-
-      # Restore cached static libraries built in build.yml
-      - name: Restore Cached Libs
-        if: steps.find-build.outputs.hit != 'true'
-        uses: actions/cache@v6
-        with:
-          path: ./libs
-          key: >-
-            ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
-              hashFiles(
-                'build_tools/lib_*.sh',
-                'build_tools/validate_libs.sh',
-                'build_tools/tools/*',
-                'build_tools/dependencies.txt',
-                'Makefile'
-              )
-            }}
-
-      - name: Install Build Dependencies
+          run-id: ${{ env.BUILD_RUN_ID }}
+      - name: Resolve and Verify Target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          if [ ! -s bin/mercury ] || [ ! -s bin/mercury.exe ]; then
-            sudo apt-get update
-            sudo apt-get install -y build-essential nasm cmake perl wget zip
-            chmod +x build_tools/*.sh build_tools/tools/*
-            sudo ./build_tools/install_workflow_deps.sh --verbose
-          fi
-
-      - name: Build Release Binaries
-        run: |
-          if [ -s bin/mercury ] && [ -s bin/mercury.exe ]; then
-            echo "✅ Using tested binaries from build workflow artifact"
+          mkdir -p prepared
+          if [ "$RELEASE_TAG" = build ]; then
+              cp "source-binaries/$BINARY" "prepared/$BINARY"
           else
-            mkdir -p bin
-            if [ ! -d libs ] || ! ./build_tools/validate_libs.sh --q >/dev/null 2>&1; then
-              mkdir -p libs
-              make -j2 libs_no_deps
-            fi
-            make -j2 -B all
+              archive=$(python3 build_tools/benchmark_target.py "$TARGET" --version "$RELEASE_TAG")
+              gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' > release-assets.txt
+              if ! grep -Fxq "$archive" release-assets.txt; then
+                  printf '%s\n' "Archive unavailable: $archive" | tee prepared/unavailable.txt
+                  exit 0
+              fi
+              gh release download "$RELEASE_TAG" --pattern "$archive" --dir .
+              mkdir extracted
+              case "$archive" in
+                  *.zip) unzip -q "$archive" -d extracted ;;
+                  *) tar -xzf "$archive" -C extracted ;;
+              esac
+              archive_binary="$BINARY"
+              if [[ "$TARGET" == *-musl ]]; then archive_binary=mercury; fi
+              mapfile -t binaries < <(find extracted -type f -path "*/bin/$archive_binary")
+              if [ "${#binaries[@]}" -ne 1 ]; then
+                  echo "Expected exactly one $BINARY in $archive" >&2
+                  exit 1
+              fi
+              cp "${binaries[0]}" "prepared/$BINARY"
           fi
-
+          python3 build_tools/benchmark_target.py "$TARGET" --verify "prepared/$BINARY"
+          chmod +x "prepared/$BINARY"
       - uses: actions/upload-artifact@v7
         with:
-          name: benchmark-source-binaries
-          path: |
-            bin/mercury
-            bin/mercury.exe
+          name: benchmark-target-${{ matrix.target }}
+          path: prepared/
           if-no-files-found: error
+          overwrite: true
 
   benchmark-linux:
-    needs: [resolve-target, build-source]
-    # Allow expected source-build skip when benchmarking release binaries
-    if: >-
-      ${{ !cancelled()
-          && needs.resolve-target.result == 'success'
-          && (needs.build-source.result == 'success'
-              || needs.build-source.result == 'skipped') }}
+    needs: [resolve-target, prepare-target]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -202,35 +219,15 @@ jobs:
           sudo apt-get install -y apache2 nginx wrk
           python -m pip install psutil
 
-      - name: Download Source Build
-        if: env.RELEASE_TAG == 'build'
+      - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
         with:
-          name: benchmark-source-binaries
+          name: benchmark-target-linux-x86_64-glibc
           path: bin
 
-      - name: Acquire Mercury Linux Binary
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Configure Mercury
         run: |
-          mkdir -p bin temp_release
-          if [ "$RELEASE_TAG" != "build" ]; then
-              archive="Linux_${RELEASE_TAG//./_}.tar.gz"
-              case "$RELEASE_TAG" in
-                  v0.28.[4-9]|v0.28.[1-9][0-9]*|v0.29.[0-2])
-                      archive="Debian_${RELEASE_TAG//./_}.tar.gz"
-                      ;;
-              esac
-              gh release download "$RELEASE_TAG" --pattern "$archive" --dir temp_release
-              tar -xzf "temp_release/$archive" -C temp_release
-              mapfile -t binaries < <(find temp_release -type f -path '*/bin/mercury')
-              if [ "${#binaries[@]}" -ne 1 ]; then
-                  echo "Expected one Mercury binary" >&2
-                  exit 1
-              fi
-              cp "${binaries[0]}" bin/mercury
-          fi
+          if [ -f bin/unavailable.txt ]; then cat bin/unavailable.txt; exit 1; fi
           chmod +x bin/mercury
           cp conf/default/mimes.conf conf/mimes.conf
           ./bin/mercury -v
@@ -276,14 +273,178 @@ jobs:
             logs/benchmark/
           if-no-files-found: warn
 
+  benchmark-linux-arm64:
+    needs: [resolve-target, prepare-target]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ needs.resolve-target.outputs.release_tag }}
+      BENCH_SERVERS: ${{ inputs.servers }}
+      BENCH_TRIALS: ${{ inputs.trials }}
+      BENCH_DURATION: ${{ inputs.duration }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apache2 nginx wrk
+          python -m pip install psutil
+
+      - name: Download Benchmark Binary
+        uses: actions/download-artifact@v7
+        with:
+          name: benchmark-target-linux-arm64-glibc
+          path: bin
+
+      - name: Check Availability
+        id: availability
+        run: |
+          if [ -f bin/unavailable.txt ]; then
+              cat bin/unavailable.txt >> "$GITHUB_STEP_SUMMARY"
+              echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Configure Mercury
+        if: steps.availability.outputs.available == 'true'
+        run: |
+          if [ -f bin/unavailable.txt ]; then cat bin/unavailable.txt; exit 1; fi
+          chmod +x bin/mercury
+          cp conf/default/mimes.conf conf/mimes.conf
+          ./bin/mercury -v
+
+      - name: Verify Benchmark Runner
+        if: steps.availability.outputs.available == 'true'
+        run: python -m unittest discover -s tests -p test_benchmark.py -v
+
+      - name: Run Linux ARM64 Benchmarks
+        if: steps.availability.outputs.available == 'true'
+        run: |
+          version="$RELEASE_TAG"
+          if [ "$version" = "build" ]; then
+              version=$(sed 's/^Mercury //' version.txt | tr -d '\r\n')
+          fi
+
+          # Generate worker limits from client concurrency inside runner
+          python -u build_tools/benchmark.py \
+              --servers "$BENCH_SERVERS" \
+              --trials "$BENCH_TRIALS" \
+              --duration "$BENCH_DURATION" \
+              --mercury-version "$version" \
+              --output-format markdown,json \
+              --output linux-arm64-results.md
+
+      - name: Publish Step Summary
+        if: always()
+        run: |
+          if [ -f linux-arm64-results.md ]; then
+              cat linux-arm64-results.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ ! -f linux-arm64-results.md ] && [ "${{ steps.availability.outputs.available }}" != false ]; then
+              echo "Benchmark failed; see uploaded startup logs and generated configs." >> "$GITHUB_STEP_SUMMARY"
+              find logs/benchmark -maxdepth 1 -name '*startup.log' -exec tail -n 60 {} + || true
+          fi
+
+      - name: Upload Linux Benchmark Results and Diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-arm64-benchmark-results
+          path: |
+            linux-arm64-results.md
+            linux-arm64-results.json
+            logs/benchmark/
+          if-no-files-found: warn
+
+  benchmark-linux-musl:
+    needs: [resolve-target, prepare-target]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      RELEASE_TAG: ${{ needs.resolve-target.outputs.release_tag }}
+      BENCH_SERVERS: ${{ inputs.servers }}
+      BENCH_TRIALS: ${{ inputs.trials }}
+      BENCH_DURATION: ${{ inputs.duration }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Download Benchmark Binary
+        uses: actions/download-artifact@v7
+        with:
+          name: benchmark-target-linux-${{ matrix.arch }}-musl
+          path: bin
+      - name: Check Availability
+        id: availability
+        run: |
+          if [ -f bin/unavailable.txt ]; then
+              cat bin/unavailable.txt >> "$GITHUB_STEP_SUMMARY"
+              echo "available=false" >> "$GITHUB_OUTPUT"
+          else
+              echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Run Alpine Benchmarks
+        if: steps.availability.outputs.available == 'true'
+        run: |
+          chmod +x bin/mercury-musl
+          cp conf/default/mimes.conf conf/mimes.conf
+          version="$RELEASE_TAG"
+          if [ "$version" = build ]; then version=$(sed 's/^Mercury //' version.txt | tr -d '\r\n'); fi
+          docker run --rm -i \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace" \
+            --workdir /workspace \
+            --env "BENCH_UID=$(id -u)" \
+            --env BENCH_SERVERS --env BENCH_TRIALS --env BENCH_DURATION \
+            --env "BENCH_VERSION=$version" \
+            alpine:3.24.4 sh -eu -c '
+              apk add --no-cache apache2 nginx py3-psutil python3 su-exec
+              adduser -D -u "$BENCH_UID" benchmark
+              exec su-exec benchmark python3 -u build_tools/benchmark.py \
+                --servers "$BENCH_SERVERS" --trials "$BENCH_TRIALS" \
+                --duration "$BENCH_DURATION" --mercury-path bin/mercury-musl \
+                --mercury-version "$BENCH_VERSION" --output-format markdown,json \
+                --output musl-results.md
+            '
+      - name: Publish Step Summary
+        if: always()
+        run: |
+          if [ -f musl-results.md ]; then
+              cat musl-results.md >> "$GITHUB_STEP_SUMMARY"
+          elif [ "${{ steps.availability.outputs.available }}" != false ]; then
+              echo "Alpine benchmark failed; see diagnostics." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload Benchmark Results and Diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch }}-musl-benchmark-results
+          path: |
+            musl-results.md
+            musl-results.json
+            bin/unavailable.txt
+            logs/benchmark/
+          if-no-files-found: warn
+          overwrite: true
+
   benchmark-windows:
-    needs: [resolve-target, build-source]
-    # Apply same release/build prerequisites independently of PR selection
-    if: >-
-      ${{ !cancelled()
-          && needs.resolve-target.result == 'success'
-          && (needs.build-source.result == 'success'
-              || needs.build-source.result == 'skipped') }}
+    needs: [resolve-target, prepare-target]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -310,28 +471,15 @@ jobs:
           choco install apache-httpd nginx -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Server installation failed' }
 
-      - name: Download Source Build
-        if: env.RELEASE_TAG == 'build'
+      - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
         with:
-          name: benchmark-source-binaries
+          name: benchmark-target-windows-x64
           path: bin
 
-      - name: Acquire Mercury Windows Binary
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
+      - name: Configure Mercury
         run: |
-          New-Item -ItemType Directory -Force -Path bin, temp_release | Out-Null
-          if ($env:RELEASE_TAG -ne 'build') {
-              $archive = 'Windows_' + $env:RELEASE_TAG.Replace('.', '_') + '.zip'
-              gh release download $env:RELEASE_TAG --pattern $archive --dir temp_release
-              if ($LASTEXITCODE -ne 0) { throw 'Release download failed' }
-              Expand-Archive -Path (Join-Path temp_release $archive) -DestinationPath temp_release/extracted -Force
-              $binaries = @(Get-ChildItem temp_release/extracted -Filter mercury.exe -Recurse | Where-Object { $_.Directory.Name -eq 'bin' })
-              if ($binaries.Count -ne 1) { throw 'Expected one Mercury binary' }
-              Copy-Item $binaries[0].FullName bin/mercury.exe
-          }
+          if (Test-Path bin/unavailable.txt) { throw (Get-Content bin/unavailable.txt -Raw) }
           Copy-Item conf/default/mimes.conf conf/mimes.conf
           & ./bin/mercury.exe -v
           if ($LASTEXITCODE -ne 0) { throw 'Mercury executable check failed' }
@@ -384,6 +532,130 @@ jobs:
             windows-results.json
             logs/benchmark/
           if-no-files-found: warn
+
+  benchmark-windows-arm64:
+    needs: [resolve-target, prepare-target]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    runs-on: windows-11-arm
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RELEASE_TAG: ${{ needs.resolve-target.outputs.release_tag }}
+      BENCH_TRIALS: ${{ inputs.trials }}
+      BENCH_DURATION: ${{ inputs.duration }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - name: Install Dependencies
+        run: |
+          python -m pip install psutil
+          if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed' }
+      - name: Download Benchmark Binary
+        uses: actions/download-artifact@v7
+        with:
+          name: benchmark-target-windows-arm64
+          path: bin
+      - name: Check Availability
+        id: availability
+        run: |
+          if (Test-Path bin/unavailable.txt) {
+              Get-Content bin/unavailable.txt | Add-Content $env:GITHUB_STEP_SUMMARY
+              'available=false' >> $env:GITHUB_OUTPUT
+          } else {
+              'available=true' >> $env:GITHUB_OUTPUT
+          }
+      - name: Run Windows ARM64 Benchmark
+        if: steps.availability.outputs.available == 'true'
+        run: |
+          Copy-Item conf/default/mimes.conf conf/mimes.conf
+          $version = $env:RELEASE_TAG
+          if ($version -eq 'build') {
+              $version = (Get-Content version.txt -Raw).Trim() -replace '^Mercury ', ''
+          }
+          python -u build_tools/benchmark.py --servers mercury --tool python --trials $env:BENCH_TRIALS `
+            --duration $env:BENCH_DURATION --mercury-version $version `
+            --output-format markdown,json --output windows-arm64-results.md
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ARM64 benchmark failed' }
+      - name: Publish Step Summary
+        if: always()
+        run: |
+          if (Test-Path windows-arm64-results.md) {
+              Get-Content windows-arm64-results.md | Add-Content $env:GITHUB_STEP_SUMMARY
+          } elseif ('${{ steps.availability.outputs.available }}' -ne 'false') {
+              Add-Content $env:GITHUB_STEP_SUMMARY 'Windows ARM64 benchmark failed; see diagnostics.'
+          }
+      - name: Upload Benchmark Results and Diagnostics
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-arm64-benchmark-results
+          path: |
+            windows-arm64-results.md
+            windows-arm64-results.json
+            bin/unavailable.txt
+            logs/benchmark/
+          if-no-files-found: warn
+          overwrite: true
+
+  summarize-benchmarks:
+    needs: [resolve-target, prepare-target, benchmark-linux, benchmark-linux-arm64, benchmark-linux-musl, benchmark-windows, benchmark-windows-arm64]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download Result Artifacts
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: '*-benchmark-results'
+          path: results
+      - name: Download Target Artifacts
+        uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          pattern: benchmark-target-*
+          path: targets
+      - name: Publish All Results
+        env:
+          RESOLVE_STATUS: ${{ needs.resolve-target.result }}
+          PREPARE_STATUS: ${{ needs.prepare-target.result }}
+          LINUX_STATUS: ${{ needs.benchmark-linux.result }}
+          LINUX_ARM_STATUS: ${{ needs.benchmark-linux-arm64.result }}
+          MUSL_STATUS: ${{ needs.benchmark-linux-musl.result }}
+          WINDOWS_STATUS: ${{ needs.benchmark-windows.result }}
+          WINDOWS_ARM_STATUS: ${{ needs.benchmark-windows-arm64.result }}
+        run: |
+          python3 - <<'PYTHON'
+          import os
+          from pathlib import Path
+
+          targets = [
+              ('Linux x86_64 glibc', 'linux-x86_64-glibc', 'linux-benchmark-results', 'linux-results.md', 'LINUX_STATUS'),
+              ('Linux ARM64 glibc', 'linux-arm64-glibc', 'linux-arm64-benchmark-results', 'linux-arm64-results.md', 'LINUX_ARM_STATUS'),
+              ('Linux x86_64 musl', 'linux-x86_64-musl', 'linux-x86_64-musl-benchmark-results', 'musl-results.md', 'MUSL_STATUS'),
+              ('Linux ARM64 musl', 'linux-arm64-musl', 'linux-arm64-musl-benchmark-results', 'musl-results.md', 'MUSL_STATUS'),
+              ('Windows x64', 'windows-x64', 'windows-benchmark-results', 'windows-results.md', 'WINDOWS_STATUS'),
+              ('Windows ARM64', 'windows-arm64', 'windows-arm64-benchmark-results', 'windows-arm64-results.md', 'WINDOWS_ARM_STATUS'),
+          ]
+          lines = ['## Benchmark Results', '']
+          for label, target, artifact, filename, status_key in targets:
+              result = Path('results') / artifact / filename
+              unavailable = Path('targets') / f'benchmark-target-{target}' / 'unavailable.txt'
+              if result.is_file():
+                  lines.extend([result.read_text(encoding='utf-8'), ''])
+              elif unavailable.is_file():
+                  lines.extend([f'### {label}', '', unavailable.read_text(encoding='utf-8').strip(), ''])
+              else:
+                  status = os.environ[status_key]
+                  detail = f'No report produced (benchmark job: {status}; preparation: {os.environ["PREPARE_STATUS"]}; release resolution: {os.environ["RESOLVE_STATUS"]}).'
+                  lines.extend([f'### {label}', '', detail, ''])
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+              summary.write('\n'.join(lines) + '\n')
+          PYTHON
 
   update-readme-pr:
     needs: [resolve-target, benchmark-linux, benchmark-windows]
