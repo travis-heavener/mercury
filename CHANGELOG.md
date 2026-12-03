@@ -1,10 +1,11 @@
 # Changelog
 
-## [0.42.0] - 2026-12-02
+## [0.42.0] - 2026-12-03
 - Added: ARM64 builds for Linux & Windows, with dedicated GitHub CI workflow to run the same test suite as x86_64 (#548)
 - Added: musl libc support for Linux x86_64 and ARM64, including Alpine CI tests, release archives, and updater selection (#549)
 - Changed: Zstandard bump from v1.5.7 to v1.6.0
 - CI: global GitHub CI workflow refactor
+- CI: expand benchmark workflow to cover arm64 and musl libc, while keeping README tables only for x86_64 and glibc (for Linux)
 
 ## [0.41.1] - 2026-11-18
 - Changed: expanded default mimes.conf to include a more thorough, modern list of MIME types and their file extensions
