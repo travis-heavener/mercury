@@ -514,6 +514,14 @@ class SuiteLifecycleTests(unittest.TestCase):
 
 
 class ArgumentAndReportTests(unittest.TestCase):
+    def test_apache_modules_detect_alpine_layout(self):
+        supervisor = bench.ServerSupervisor("apache", "/usr/sbin/httpd", 8082, "apache.conf", "/tmp")
+        with mock.patch.object(bench.subprocess, "run", return_value=mock.Mock(stdout="http_core.c")), \
+             mock.patch.object(bench.os.path, "isdir", side_effect=lambda path: path == "/usr/lib/apache2"):
+            modules, builtins = supervisor._apache_modules()
+        self.assertEqual(modules, "/usr/lib/apache2")
+        self.assertEqual(builtins, "http_core.c")
+
     def test_invalid_arguments_fail_before_execution(self):
         cases = [
             ["--trials", "0"],

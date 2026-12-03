@@ -821,6 +821,7 @@ class ServerSupervisor:
         candidates = [
             os.path.join(binary_dir, "..", "modules"),
             "/usr/lib/apache2/modules",
+            "/usr/lib/apache2",
             "/usr/lib64/httpd/modules",
             "/usr/lib/httpd/modules",
             "/usr/local/apache2/modules",
