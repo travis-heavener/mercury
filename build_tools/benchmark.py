@@ -757,6 +757,8 @@ class ServerSupervisor:
             "dir",
             "mime",
         ]
+        if sys.platform != "win32":
+            required.insert(1, "unixd")
         loads = []
 
         for module in required:

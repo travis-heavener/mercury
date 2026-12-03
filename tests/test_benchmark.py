@@ -514,6 +514,7 @@ class SuiteLifecycleTests(unittest.TestCase):
 
 
 class ArgumentAndReportTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Alpine module layout requires Linux paths")
     def test_apache_modules_detect_alpine_layout(self):
         supervisor = bench.ServerSupervisor("apache", "/usr/sbin/httpd", 8082, "apache.conf", "/tmp")
         with mock.patch.object(bench.subprocess, "run", return_value=mock.Mock(stdout="http_core.c")), \
@@ -521,6 +522,14 @@ class ArgumentAndReportTests(unittest.TestCase):
             modules, builtins = supervisor._apache_modules()
         self.assertEqual(modules, "/usr/lib/apache2")
         self.assertEqual(builtins, "http_core.c")
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "Unix Apache modules require Linux")
+    def test_apache_loads_unixd_when_dynamic(self):
+        supervisor = bench.ServerSupervisor("apache", "/usr/sbin/httpd", 8082, "apache.conf", "/tmp")
+        with mock.patch.object(supervisor, "_apache_modules", return_value=("/usr/lib/apache2", "")), \
+             mock.patch.object(bench.os.path, "isfile", return_value=True):
+            config = supervisor._apache_config_values()
+        self.assertIn('LoadModule unixd_module "/usr/lib/apache2/mod_unixd.so"', config["LOAD_MODULES"])
 
     def test_invalid_arguments_fail_before_execution(self):
         cases = [
