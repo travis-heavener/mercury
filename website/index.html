@@ -28,8 +28,6 @@
         <link rel="icon" href="favicon.jpg">
         <link rel="stylesheet" href="index.css">
 
-        <!-- Vercel analytics -->
-        <script defer src="/_vercel/insights/script.js"></script>
     </head>
     <body>
         <!-- ========================================================================== -->
@@ -264,6 +262,13 @@
                     <span class="footer-sep">&bull;</span>
                     <a href="llms.txt" target="_blank">llms.txt</a>
                 </div>
+                <!-- Explain traffic analytics and offer browser-specific opt-out -->
+                <p class="analytics-notice">
+                    This site uses <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener">Vercel Web Analytics</a> to measure traffic without analytics cookies.
+                    Your choice is saved in this browser and applies to future page loads; clearing site data resets it.
+                    <span id="analytics-status" role="status"></span>
+                    <button id="analytics-toggle" class="analytics-toggle" type="button" hidden></button>
+                </p>
             </div>
         </footer>
 
