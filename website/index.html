@@ -109,35 +109,25 @@
                         <h2>Latest Release</h2>
                         <span class="status-pill">Active</span>
                     </div>
-                    <h3 class="release-tag">v0.35.0</h3>
+                    <h3 class="release-tag"><a id="latest-release-link" href="https://github.com/travis-heavener/mercury/releases">Latest release</a></h3>
                 </div>
                 <p class="release-subtext">Official pre-compiled release binaries and source distributions</p>
 
-                <div class="platform-selector">
-                    <label for="latest-linux-platform">Linux architecture and libc:</label>
-                    <div class="custom-select-wrapper">
-                        <select id="latest-linux-platform">
-                            <option value="glibc-x86_64">x86_64 (glibc)</option>
-                            <option value="glibc-arm64" disabled>ARM64 (glibc)</option>
-                            <option value="musl-x86_64" disabled>x86_64 (musl)</option>
-                            <option value="musl-arm64" disabled>ARM64 (musl)</option>
-                        </select>
-                    </div>
+                <div class="latest-platforms" role="group" aria-label="Choose operating system">
+                    <button type="button" class="latest-platform" data-platform="windows" aria-pressed="false">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M3 4h8v8H3zm10 0h8v8h-8zM3 14h8v8H3zm10 0h8v8h-8z"/></svg>
+                        <span>Windows</span>
+                    </button>
+                    <button type="button" class="latest-platform" data-platform="linux" aria-pressed="false">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10V7a4 4 0 0 1 8 0v3c0 2 3 4 3 7 0 2-2 3-7 3s-7-1-7-3c0-3 3-5 3-7Z"/><path d="M9 7h.01M15 7h.01M10 10l2 1 2-1M5 18l-2 2 4 1M19 18l2 2-4 1"/></svg>
+                        <span>Linux</span>
+                    </button>
                 </div>
-                <div class="download-button-row">
-                    <a class="windows" href="https://github.com/travis-heavener/mercury/releases/latest">
-                        <span class="btn-primary-text">Download for Windows</span>
-                        <span class="btn-sub-text">x64 (.zip)</span>
-                    </a>
-                    <a class="linux" href="https://github.com/travis-heavener/mercury/releases/latest">
-                        <span class="btn-primary-text">Download for Linux</span>
-                        <span class="btn-sub-text">x86_64, glibc (.tar.gz)</span>
-                    </a>
-                    <a class="github" href="https://github.com/travis-heavener/mercury" target="_blank" rel="noopener">
-                        <span class="btn-primary-text">Visit GitHub</span>
-                        <span class="btn-sub-text">Source &amp; Docs</span>
-                    </a>
-                </div>
+                <table class="latest-download-table" aria-label="Latest release downloads">
+                    <thead><tr><th>Build</th><th>SHA-256</th><th>Download</th></tr></thead>
+                    <tbody id="latest-downloads"><tr><td colspan="3">Loading releases&hellip;</td></tr></tbody>
+                </table>
+                <noscript><p>Choose an archive on the <a href="https://github.com/travis-heavener/mercury/releases">releases page</a>.</p></noscript>
             </div>
 
             <!-- Windows downloads table wrapper -->

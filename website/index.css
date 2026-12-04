@@ -456,11 +456,84 @@ h1,
     font-weight: 700;
 }
 
+.release-tag a {
+    color: inherit;
+}
+
 .release-subtext {
     margin-bottom: 1.75rem;
 
     color: var(--theme-text-muted);
     font-size: 0.95rem;
+}
+
+/* Operating system controls and latest downloads */
+.latest-platforms {
+    display: flex;
+    justify-content: center;
+    gap: 0.75rem;
+    margin: 0 auto 1.25rem;
+}
+
+.latest-platform {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.65rem 1.2rem;
+    background: var(--theme-surface-alt);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--theme-radius-md);
+    color: var(--theme-text-secondary);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.latest-platform[aria-pressed="true"] {
+    background: var(--theme-accent-lite);
+    border-color: var(--theme-accent);
+    color: var(--theme-accent);
+}
+
+.latest-platform:focus-visible {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: 3px;
+}
+
+.latest-platform svg {
+    width: 22px;
+    height: 22px;
+}
+
+.latest-download-table {
+    max-width: 620px;
+    margin: auto;
+}
+
+.latest-download-table td:last-child,
+.latest-download-table th:last-child {
+    text-align: right;
+}
+
+.latest-download-table a {
+    color: var(--theme-accent);
+    font-weight: 600;
+}
+
+.hash-copy {
+    padding: 0.35rem 0.5rem;
+    background: var(--theme-surface-alt);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--theme-radius-sm);
+    color: var(--theme-text-secondary);
+    font-family: var(--theme-font-mono);
+    cursor: pointer;
+}
+
+.hash-copy:hover,
+.hash-copy:focus-visible {
+    border-color: var(--theme-accent);
+    color: var(--theme-accent);
 }
 
 /* Download action button grid */
@@ -471,7 +544,7 @@ h1,
     gap: 1rem;
 }
 
-#latest-release-div a {
+#latest-release-div .download-button-row a {
     min-width: 200px;
 
     display: flex;
@@ -488,7 +561,7 @@ h1,
     transition: transform 0.15s ease, filter 0.15s ease, box-shadow 0.15s ease;
 }
 
-#latest-release-div a:hover {
+#latest-release-div .download-button-row a:hover {
     box-shadow: var(--theme-shadow-md);
     text-decoration: none;
 
@@ -496,19 +569,19 @@ h1,
     filter: brightness(1.08);
 }
 
-#latest-release-div a:active {
+#latest-release-div .download-button-row a:active {
     transform: translateY(0);
 }
 
-#latest-release-div a.windows {
+#latest-release-div .download-button-row a.windows {
     background-color: var(--theme-win);
 }
 
-#latest-release-div a.linux {
+#latest-release-div .download-button-row a.linux {
     background-color: var(--theme-linux);
 }
 
-#latest-release-div a.github {
+#latest-release-div .download-button-row a.github {
     background-color: var(--theme-github);
 }
 
@@ -654,41 +727,7 @@ tbody tr:last-child td {
     font-size: 0.85rem;
     white-space: nowrap;
 
-    cursor: pointer;
     user-select: none;
-}
-
-.hash-digest:hover .hash-text {
-    color: var(--theme-accent);
-}
-
-.hash-text {
-    display: inline-block;
-
-    padding: 0.2rem 0.5rem;
-
-    background-color: var(--theme-surface-alt);
-    border: 1px solid var(--theme-border);
-    border-radius: var(--theme-radius-sm);
-    color: var(--theme-text-secondary);
-
-    transition: border-color 0.15s ease, color 0.15s ease;
-}
-
-.copy-icon {
-    width: 14px;
-    height: 14px;
-
-    margin-left: 0.35rem;
-
-    vertical-align: -2px;
-
-    opacity: 0.65;
-    transition: opacity 0.15s ease;
-}
-
-.hash-digest:hover .copy-icon {
-    opacity: 1;
 }
 
 /******************************************************************************
@@ -1037,7 +1076,7 @@ footer a:hover {
         flex-direction: column;
     }
 
-    #latest-release-div a {
+    #latest-release-div .download-button-row a {
         width: 100%;
         min-width: unset;
     }
@@ -1066,6 +1105,21 @@ footer a:hover {
     #distro-select {
         width: 100%;
     }
+
+    /* Preserve compact latest download table on narrow screens */
+    .latest-download-table { display: table; }
+    .latest-download-table thead { display: table-header-group; }
+    .latest-download-table tbody { display: table-row-group; }
+    .latest-download-table tr { display: table-row; }
+    .latest-download-table th, .latest-download-table td {
+        display: table-cell;
+        padding: 0.65rem 0.5rem;
+        border-bottom: 1px solid var(--theme-border);
+    }
+    .latest-download-table td:nth-child(1),
+    .latest-download-table td:nth-child(2),
+    .latest-download-table td:nth-child(3) { display: table-cell; }
+    .latest-download-table td::before { display: none; }
 
     /* Responsive card transformation for download tables */
     .table-scroll-container {
@@ -1212,21 +1266,6 @@ footer a:hover {
         border: 1px solid var(--theme-border);
         border-radius: var(--theme-radius-sm);
 
-        cursor: pointer;
-        transition: background-color 0.15s ease, border-color 0.15s ease;
-    }
-
-    td:nth-child(4):hover {
-        background-color: var(--theme-surface-hover);
-        border-color: var(--theme-accent);
-    }
-
-    td:nth-child(4):hover .hash-text {
-        color: var(--theme-accent);
-    }
-
-    td:nth-child(4):hover .copy-icon {
-        opacity: 1;
     }
 
     td:nth-child(4)::before {
@@ -1238,26 +1277,6 @@ footer a:hover {
         font-weight: 700;
         letter-spacing: 0.04em;
         text-transform: uppercase;
-    }
-
-    td:nth-child(4) .hash-text {
-        padding: 0;
-
-        background: none;
-        border: none;
-        color: var(--theme-text-secondary);
-        font-family: var(--theme-font-mono);
-        font-size: 0.825rem;
-    }
-
-    td:nth-child(4) .copy-icon {
-        width: 14px;
-        height: 14px;
-
-        margin-left: 0;
-
-        opacity: 0.65;
-        transition: opacity 0.15s ease;
     }
 
     /* Reposition toast on mobile */
