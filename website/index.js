@@ -300,6 +300,7 @@ const showToast = (msg) => {
     // Construct toast container
     const pModal = document.createElement("div");
     pModal.className = "toast";
+    pModal.setAttribute("role", "status");
 
     // Append message label
     const pText = document.createElement("p");
