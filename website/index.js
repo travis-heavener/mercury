@@ -75,7 +75,10 @@ const setDistroMode = (mode, targetId) => {
 
     if (targetId) {
         const pTarget = document.getElementById(targetId);
-        if (pTarget) pTarget.scrollIntoView({ behavior: "smooth" });
+        if (pTarget) {
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            pTarget.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth" });
+        }
     }
 };
 
@@ -365,6 +368,6 @@ const showToast = (msg) => {
     // Schedule fade out and removal
     setTimeout(() => {
         pModal.classList.add("fade-out");
-        setTimeout(() => pModal.remove(), 400);
+        setTimeout(() => pModal.remove(), 200);
     }, 2600);
 };

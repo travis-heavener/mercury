@@ -91,6 +91,26 @@ html {
     scroll-behavior: smooth;
 }
 
+/* Respect reduced-motion preferences across interactive elements */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *, *::before, *::after {
+        transition-duration: 0s !important;
+        animation: none !important;
+    }
+
+    .toast.fade-out {
+        opacity: 0;
+    }
+
+    .toast .progress-bar {
+        display: none;
+    }
+}
+
 body {
     min-height: 100vh;
 
@@ -201,6 +221,8 @@ a:hover {
     border: 1px solid var(--theme-border);
     border-radius: var(--theme-radius-full);
     color: var(--theme-text-primary);
+
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-links .nav-gh-link:hover {
@@ -479,14 +501,23 @@ h1,
     display: flex;
     align-items: center;
     gap: 0.55rem;
+
     padding: 0.65rem 1.2rem;
+
     background: var(--theme-surface-alt);
     border: 1px solid var(--theme-border);
     border-radius: var(--theme-radius-md);
     color: var(--theme-text-secondary);
     font: inherit;
     font-weight: 600;
+
     cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.latest-platform:hover {
+    border-color: var(--theme-accent);
+    color: var(--theme-accent);
 }
 
 .latest-platform[aria-pressed="true"] {
@@ -522,12 +553,15 @@ h1,
 
 .hash-copy {
     padding: 0.35rem 0.5rem;
+
     background: var(--theme-surface-alt);
     border: 1px solid var(--theme-border);
     border-radius: var(--theme-radius-sm);
     color: var(--theme-text-secondary);
     font-family: var(--theme-font-mono);
+
     cursor: pointer;
+    transition: border-color 0.15s ease, color 0.15s ease;
 }
 
 .hash-copy:hover,
@@ -773,7 +807,7 @@ tbody tr:last-child td {
     outline: none;
 
     cursor: pointer;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    transition: border-color 40ms ease-out, box-shadow 40ms ease-out;
 }
 
 #distro-select:focus, .platform-selector select:focus {
@@ -978,7 +1012,7 @@ footer a:hover {
     font-size: 0.875rem;
     font-weight: 600;
 
-    animation: toastFadeIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: toastFadeIn 0.18s ease-out forwards;
     backdrop-filter: blur(8px);
     overflow: hidden;
     pointer-events: none;
@@ -986,7 +1020,7 @@ footer a:hover {
 }
 
 .toast.fade-out {
-    animation: toastFadeOut 0.35s ease forwards;
+    animation: toastFadeOut 0.18s ease-in forwards;
 }
 
 .toast .progress-bar {
