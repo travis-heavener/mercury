@@ -5,19 +5,60 @@
 const urlPrefix = "https://github.com/travis-heavener/mercury/releases/tag/";
 const downloadPrefix = "https://github.com/travis-heavener/mercury/releases/download/";
 const MAX_DISPLAYED_RELEASES = 5;
+const ANALYTICS_OPT_OUT_KEY = "mercury-analytics-opt-out";
+
+// Load analytics only when browser preference permits it
+let analyticsEnabled = false;
+let analyticsStorageAvailable = true;
+try {
+    analyticsEnabled = localStorage.getItem(ANALYTICS_OPT_OUT_KEY) !== "1";
+} catch {
+    analyticsStorageAvailable = false;
+}
+
+if (analyticsEnabled) {
+    const pAnalytics = document.createElement("script");
+    pAnalytics.src = "/_vercel/insights/script.js";
+    pAnalytics.defer = true;
+    document.head.appendChild(pAnalytics);
+}
 
 // Used to cache agent markdown content
 let cachedAgentText = "";
 let cachedReleases = [];
+let latestPlatform = "windows";
 
 // Initialize DOM bindings on document ready
 document.addEventListener("DOMContentLoaded", () => {
+    // Bind analytics preference control
+    const pAnalyticsStatus = document.getElementById("analytics-status");
+    const pAnalyticsToggle = document.getElementById("analytics-toggle");
+    if (pAnalyticsStatus && pAnalyticsToggle) {
+        if (!analyticsStorageAvailable) {
+            pAnalyticsStatus.textContent = "Analytics is disabled because browser storage is unavailable.";
+        } else {
+            pAnalyticsStatus.textContent = analyticsEnabled ? "Analytics is enabled." : "Analytics is disabled.";
+            pAnalyticsToggle.textContent = analyticsEnabled ? "Disable analytics" : "Enable analytics";
+            pAnalyticsToggle.hidden = false;
+            pAnalyticsToggle.addEventListener("click", () => {
+                try {
+                    if (analyticsEnabled) localStorage.setItem(ANALYTICS_OPT_OUT_KEY, "1");
+                    else localStorage.removeItem(ANALYTICS_OPT_OUT_KEY);
+                    window.location.reload();
+                } catch {
+                    showToast("Unable to save analytics preference");
+                }
+            });
+        }
+    }
+
     // Fetch release catalogue
     fetch("releases.json")
         .then((resp) => resp.json())
         .then((json) => handleReleaseJSON(json))
         .catch(() => {
-            // Silently fallback if releases cannot be loaded
+            const tbody = document.getElementById("latest-downloads");
+            if (tbody) tbody.innerHTML = '<tr><td colspan="3">Unable to load releases. <a href="https://github.com/travis-heavener/mercury/releases">View releases on GitHub</a>.</td></tr>';
         });
 
     // Bind distro selector change event
@@ -27,9 +68,23 @@ document.addEventListener("DOMContentLoaded", () => {
         updateDistroView();
     }
 
-    for (const id of ["windows-arch", "linux-platform", "latest-linux-platform"]) {
+    for (const id of ["windows-arch", "linux-platform"]) {
         document.getElementById(id)?.addEventListener("change", () => handleReleaseJSON(cachedReleases));
     }
+    // Select detected operating system and bind platform buttons
+    const ua = navigator.userAgent || "";
+    const platformName = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+    if (!/android|iphone|ipad|ipod/i.test(ua) && !navigator.userAgentData?.mobile &&
+        (platformName.startsWith("linux") || /linux/i.test(ua))) {
+        latestPlatform = "linux";
+    }
+    for (const button of document.querySelectorAll(".latest-platform")) {
+        button.addEventListener("click", () => {
+            latestPlatform = button.dataset.platform;
+            updateLatestDownloads();
+        });
+    }
+    updateLatestDownloads();
 
     // Bind navigation anchors to switch distro delivery mode
     bindNavAnchors();
@@ -59,27 +114,30 @@ const setDistroMode = (mode, targetId) => {
 
     if (targetId) {
         const pTarget = document.getElementById(targetId);
-        if (pTarget) pTarget.scrollIntoView({ behavior: "smooth" });
+        if (pTarget) {
+            const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            pTarget.scrollIntoView({ behavior: reduceMotion ? "instant" : "smooth" });
+        }
     }
 };
 
 // Used to bind click events on navigation anchors
 const bindNavAnchors = () => {
-    const pBuildAnchors = document.querySelectorAll("a[href='#build-instructions']");
+    const pBuildAnchors = document.querySelectorAll("a[href='#build'], a[href='#build-instructions']");
     for (let i = 0; i < pBuildAnchors.length; ++i) {
         pBuildAnchors[i].addEventListener("click", (event) => {
             event.preventDefault();
             setDistroMode("diy", "build-instructions");
-            history.pushState(null, "", "#build-instructions");
+            history.pushState(null, "", event.currentTarget.getAttribute("href"));
         });
     }
 
-    const pLinuxAnchors = document.querySelectorAll("a[href='#linux-download-table']");
+    const pLinuxAnchors = document.querySelectorAll("a[href='#linux'], a[href='#linux-download-table']");
     for (let i = 0; i < pLinuxAnchors.length; ++i) {
         pLinuxAnchors[i].addEventListener("click", (event) => {
             event.preventDefault();
             setDistroMode("download", "linux-download-table");
-            history.pushState(null, "", "#linux-download-table");
+            history.pushState(null, "", event.currentTarget.getAttribute("href"));
         });
     }
 };
@@ -87,9 +145,9 @@ const bindNavAnchors = () => {
 // Used to handle URL hash navigation state
 const handleHashNavigation = () => {
     const hash = window.location.hash;
-    if (hash === "#build-instructions") {
+    if (hash === "#build" || hash === "#build-instructions") {
         setDistroMode("diy", "build-instructions");
-    } else if (hash === "#linux-download-table") {
+    } else if (hash === "#linux" || hash === "#linux-download-table") {
         setDistroMode("download", "linux-download-table");
     }
 };
@@ -181,19 +239,33 @@ const handleHashClick = async (event) => {
     }
 };
 
+// Returns a hash copy button for a release archive
+const createHashButton = (hash, label) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "hash-copy";
+    button.textContent = `${hash.slice(0, 6)}…${hash.slice(-6)} ⧉`;
+    button.setAttribute("data-full-hash", hash);
+    button.setAttribute("aria-label", `Copy SHA-256 for ${label}`);
+    button.title = "Copy SHA-256 hash";
+    button.addEventListener("click", handleHashClick);
+    return button;
+};
+
 // Used to generate release table row element
-const genRow = (name, timeString, downloadUrl, suffix, shortHash, fullHash) => {
+const genRow = (name, timeString, downloadUrl, suffix, fullHash) => {
     const pRow = document.createElement("tr");
 
     pRow.innerHTML = `
         <td data-label="Version"><a class="version-link" href="${urlPrefix + name}">${name}</a></td>
         <td data-label="Released"><span class="date-badge">${timeString}</span></td>
-        <td data-label="Download"><a class="asset-link" href="${downloadUrl}"><code>${suffix}</code></a></td>
-        <td data-label="SHA-256" class="hash-digest" data-full-hash="${fullHash}" title="Copy SHA-256 hash to clipboard">
-            <span class="hash-text">${shortHash}</span>
-            ${fullHash ? `<img class="copy-icon" src="clipboard.svg" alt="Copy to clipboard">` : ""}
-        </td>
+        <td data-label="SHA-256" class="hash-digest"></td>
+        <td data-label="Download"><a class="asset-link" href="${downloadUrl}"><span>${suffix}</span></a></td>
     `;
+
+    const digest = pRow.querySelector(".hash-digest");
+    if (fullHash) digest.appendChild(createHashButton(fullHash, `${name} ${suffix}`));
+    else digest.textContent = "–";
 
     return pRow;
 };
@@ -233,16 +305,12 @@ const handleReleaseJSON = (releases) => {
         const winUrl = downloadPrefix + name + "/" + winSuffix;
         const linuxUrl = downloadPrefix + name + "/" + linuxSuffix;
 
-        // Truncate hash representations
-        const winShortHash = !winHash ? "–" : (winHash.substring(0, 6) + "..." + winHash.substring(62));
-        const linuxShortHash = !linuxHash ? "–" : (linuxHash.substring(0, 6) + "..." + linuxHash.substring(62));
-
         // Format locale timestamp
         const timeString = new Date(date).toLocaleDateString("en-US");
 
         // Append generated elements to respective tables
-        const pWinRow = genRow(name, timeString, winUrl, winSuffix, winShortHash, winHash);
-        const pLinuxRow = genRow(name, timeString, linuxUrl, linuxSuffix, linuxShortHash, linuxHash);
+        const pWinRow = genRow(name, timeString, winUrl, winSuffix, winHash);
+        const pLinuxRow = genRow(name, timeString, linuxUrl, linuxSuffix, linuxHash);
 
         if (windowsArch === "x64" || winHash) pWinTbody.appendChild(pWinRow);
         if (linuxPlatform === "glibc-x86_64" || linuxHash) pLinuxTbody.appendChild(pLinuxRow);
@@ -256,36 +324,59 @@ const handleReleaseJSON = (releases) => {
         }
     }
 
-    // Attach click listeners to all hash digest elements
-    const pHashElements = document.querySelectorAll(".hash-digest");
-    for (let i = 0; i < pHashElements.length; ++i) {
-        pHashElements[i].addEventListener("click", handleHashClick);
+    // Update latest release table
+    updateLatestDownloads();
+};
+
+// Used to display latest downloads for selected operating system
+const updateLatestDownloads = () => {
+    for (const button of document.querySelectorAll(".latest-platform")) {
+        button.setAttribute("aria-pressed", String(button.dataset.platform === latestPlatform));
     }
+    const tbody = document.getElementById("latest-downloads");
+    if (!tbody || !cachedReleases.length) return;
+    const latest = cachedReleases[0];
+    const tag = document.getElementById("latest-release-link");
+    if (tag) {
+        tag.textContent = latest.name;
+        tag.href = urlPrefix + latest.name;
+    }
+    const version = latest.name.replaceAll(".", "_");
+    const builds = latestPlatform === "windows" ? [
+        ["x64", "winHash", "Windows", ".zip", true],
+        ["ARM64", "winHashArm64", "Windows_arm64", ".zip", false]
+    ] : [
+        ["x86_64 · glibc", "linuxHash", getLinuxPrefix(latest.name), ".tar.gz", true],
+        ["ARM64 · glibc", "linuxHashArm64", "Linux_arm64", ".tar.gz", false],
+        ["x86_64 · musl", "linuxMuslHash", "Linux_musl_x86_64", ".tar.gz", false],
+        ["ARM64 · musl", "linuxMuslHashArm64", "Linux_musl_arm64", ".tar.gz", false]
+    ];
 
-    // Update hero release metadata
-    const latest = releases[0];
-    if (latest) {
-        const name = latest.name;
-        const pLatestTag = document.querySelector("#latest-release-div h3");
-        if (pLatestTag) pLatestTag.textContent = name;
-
-        const pWinBtn = document.querySelector("#latest-release-div a.windows");
-        if (pWinBtn) {
-            pWinBtn.href = downloadPrefix + name + "/Windows_" + name.replaceAll(".", "_") + ".zip";
+    tbody.replaceChildren();
+    for (const [label, hashKey, prefix, extension, legacy] of builds) {
+        if (!legacy && !latest[hashKey]) continue;
+        const row = document.createElement("tr");
+        const build = document.createElement("td");
+        const digest = document.createElement("td");
+        const download = document.createElement("td");
+        const link = document.createElement("a");
+        const filename = `${prefix}_${version}${extension}`;
+        build.textContent = label;
+        const hash = latest[hashKey];
+        if (hash) {
+            digest.appendChild(createHashButton(hash, `${latestPlatform} ${label}`));
+        } else {
+            digest.textContent = "–";
         }
-
-        const pLinuxBtn = document.querySelector("#latest-release-div a.linux");
-        if (pLinuxBtn) {
-            const pLatestSelect = document.getElementById("latest-linux-platform");
-            for (const option of pLatestSelect.options) {
-                const [hashKey] = linuxTargets[option.value];
-                option.disabled = option.value !== "glibc-x86_64" && !latest[hashKey];
-            }
-            if (pLatestSelect.selectedOptions[0].disabled) pLatestSelect.value = "glibc-x86_64";
-            const [, prefix] = linuxTargets[pLatestSelect.value];
-            pLinuxBtn.href = downloadPrefix + name + `/${prefix || getLinuxPrefix(name)}_` + name.replaceAll(".", "_") + ".tar.gz";
-            pLinuxBtn.querySelector(".btn-sub-text").textContent = pLatestSelect.selectedOptions[0].textContent + " (.tar.gz)";
-        }
+        link.href = `${downloadPrefix}${latest.name}/${filename}`;
+        link.className = "latest-download-link";
+        link.textContent = "Download";
+        link.setAttribute("aria-label", `Download ${latestPlatform} ${label} (${filename})`);
+        download.appendChild(link);
+        row.appendChild(build);
+        row.appendChild(digest);
+        row.appendChild(download);
+        tbody.appendChild(row);
     }
 };
 
@@ -300,6 +391,7 @@ const showToast = (msg) => {
     // Construct toast container
     const pModal = document.createElement("div");
     pModal.className = "toast";
+    pModal.setAttribute("role", "status");
 
     // Append message label
     const pText = document.createElement("p");
@@ -316,6 +408,6 @@ const showToast = (msg) => {
     // Schedule fade out and removal
     setTimeout(() => {
         pModal.classList.add("fade-out");
-        setTimeout(() => pModal.remove(), 400);
+        setTimeout(() => pModal.remove(), 200);
     }, 2600);
 };
