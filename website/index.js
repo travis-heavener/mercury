@@ -220,8 +220,8 @@ const genRow = (name, timeString, downloadUrl, suffix, fullHash) => {
     pRow.innerHTML = `
         <td data-label="Version"><a class="version-link" href="${urlPrefix + name}">${name}</a></td>
         <td data-label="Released"><span class="date-badge">${timeString}</span></td>
-        <td data-label="Download"><a class="asset-link" href="${downloadUrl}"><code>${suffix}</code></a></td>
         <td data-label="SHA-256" class="hash-digest"></td>
+        <td data-label="Download"><a class="asset-link" href="${downloadUrl}"><span>${suffix}</span></a></td>
     `;
 
     const digest = pRow.querySelector(".hash-digest");
@@ -330,6 +330,7 @@ const updateLatestDownloads = () => {
             digest.textContent = "–";
         }
         link.href = `${downloadPrefix}${latest.name}/${filename}`;
+        link.className = "latest-download-link";
         link.textContent = "Download";
         link.setAttribute("aria-label", `Download ${latestPlatform} ${label} (${filename})`);
         download.appendChild(link);

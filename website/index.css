@@ -546,9 +546,23 @@ h1,
     text-align: right;
 }
 
-.latest-download-table a {
+.latest-download-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+
     color: var(--theme-accent);
     font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Mark archive links with a consistent download icon */
+.latest-download-link::before,
+.asset-link::before {
+    content: "⬇";
+
+    font-family: var(--theme-font-sans);
+    font-size: 0.85rem;
 }
 
 .hash-copy {
@@ -743,16 +757,16 @@ tbody tr:last-child td {
 }
 
 /* Asset download hyperlink */
-.asset-link code {
-    padding: 0.2rem 0.4rem;
+.asset-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+}
 
-    background-color: var(--theme-code-bg);
-    border: 1px solid var(--theme-code-border);
-    border-radius: var(--theme-radius-sm);
-    color: var(--theme-accent);
-    font-family: var(--theme-font-mono);
-    font-size: 0.825rem;
+.asset-link span {
     font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
 }
 
 /* SHA-256 interactive digest pill */
@@ -1232,16 +1246,16 @@ footer a:hover {
     }
 
     /* Card action: Full-width download button */
-    td:nth-child(3) {
+    .table-scroll-container td:nth-child(4) {
         display: block;
         grid-column: 1 / -1;
     }
 
-    td:nth-child(3)::before {
+    .table-scroll-container td:nth-child(4)::before {
         display: none;
     }
 
-    td:nth-child(3) .asset-link {
+    .table-scroll-container td:nth-child(4) .asset-link {
         width: 100%;
 
         display: flex;
@@ -1255,39 +1269,26 @@ footer a:hover {
         border: 1px solid var(--theme-border-strong);
         border-radius: var(--theme-radius-sm);
         color: var(--theme-accent);
-        font-family: var(--theme-font-mono);
-        font-size: 0.825rem;
         font-weight: 600;
         text-decoration: none;
 
         transition: background-color 0.15s ease, border-color 0.15s ease;
     }
 
-    td:nth-child(3) .asset-link:hover {
+    .table-scroll-container td:nth-child(4) .asset-link:hover {
         background-color: var(--theme-surface-hover);
         border-color: var(--theme-accent);
         text-decoration: none;
     }
 
-    td:nth-child(3) .asset-link::before {
-        content: "⬇";
+    .table-scroll-container td:nth-child(4) .asset-link span {
+        min-width: 0;
 
-        font-family: var(--theme-font-sans);
-        font-size: 0.85rem;
+        overflow-wrap: anywhere;
     }
 
-    td:nth-child(3) .asset-link code {
-        padding: 0;
-
-        background: none;
-        border: none;
-        color: inherit;
-        font-size: inherit;
-        word-break: break-all;
-    }
-
-    /* Card footer: Cohesive centered SHA-256 bar */
-    td:nth-child(4) {
+    /* Card checksum: Cohesive centered SHA-256 bar */
+    .table-scroll-container td:nth-child(3) {
         display: flex;
         grid-column: 1 / -1;
         justify-content: center;
@@ -1302,7 +1303,7 @@ footer a:hover {
 
     }
 
-    td:nth-child(4)::before {
+    .table-scroll-container td:nth-child(3)::before {
         content: "SHA-256";
 
         color: var(--theme-text-muted);
