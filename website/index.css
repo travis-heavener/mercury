@@ -91,6 +91,20 @@ html {
     scroll-behavior: smooth;
 }
 
+/* Keep section targets visible below sticky navigation */
+.section-anchor {
+    display: block;
+    height: 0;
+}
+
+.section-anchor,
+#latest-release-div,
+#windows-download-table,
+#linux-download-table,
+#build-instructions {
+    scroll-margin-top: 6rem;
+}
+
 /* Respect reduced-motion preferences across interactive elements */
 @media (prefers-reduced-motion: reduce) {
     html {

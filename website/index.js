@@ -84,21 +84,21 @@ const setDistroMode = (mode, targetId) => {
 
 // Used to bind click events on navigation anchors
 const bindNavAnchors = () => {
-    const pBuildAnchors = document.querySelectorAll("a[href='#build-instructions']");
+    const pBuildAnchors = document.querySelectorAll("a[href='#build'], a[href='#build-instructions']");
     for (let i = 0; i < pBuildAnchors.length; ++i) {
         pBuildAnchors[i].addEventListener("click", (event) => {
             event.preventDefault();
             setDistroMode("diy", "build-instructions");
-            history.pushState(null, "", "#build-instructions");
+            history.pushState(null, "", event.currentTarget.getAttribute("href"));
         });
     }
 
-    const pLinuxAnchors = document.querySelectorAll("a[href='#linux-download-table']");
+    const pLinuxAnchors = document.querySelectorAll("a[href='#linux'], a[href='#linux-download-table']");
     for (let i = 0; i < pLinuxAnchors.length; ++i) {
         pLinuxAnchors[i].addEventListener("click", (event) => {
             event.preventDefault();
             setDistroMode("download", "linux-download-table");
-            history.pushState(null, "", "#linux-download-table");
+            history.pushState(null, "", event.currentTarget.getAttribute("href"));
         });
     }
 };
@@ -106,9 +106,9 @@ const bindNavAnchors = () => {
 // Used to handle URL hash navigation state
 const handleHashNavigation = () => {
     const hash = window.location.hash;
-    if (hash === "#build-instructions") {
+    if (hash === "#build" || hash === "#build-instructions") {
         setDistroMode("diy", "build-instructions");
-    } else if (hash === "#linux-download-table") {
+    } else if (hash === "#linux" || hash === "#linux-download-table") {
         setDistroMode("download", "linux-download-table");
     }
 };
