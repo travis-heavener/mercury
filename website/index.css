@@ -2,6 +2,15 @@
  * CSS RESET & BASE STYLES
  ******************************************************************************/
 
+/* Load local variable font without blocking text rendering */
+@font-face {
+    font-family: "Montserrat";
+    src: url("fonts/Montserrat/Montserrat-VariableFont_wght.woff2") format("woff2");
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+}
+
 /* Universal box model reset */
 *,
 *::before,
