@@ -1,10 +1,94 @@
+###
+# 
+# This workflow tests individual distros via Docker containers
+#   to prevent distro drift over time. Currently, build-linux
+#   (the job that runs beside Build & Test's workflow_call) is
+#   run on x86_64.
+# 
+# It also invokes the Build & Test workflow to test the main
+#   runners (e.g. Ubuntu, Alpine container, Windows),
+#   architectures (x86_64 vs arm64), and Linux libc
+#   (glibc vs musl).
+# 
+# It does NOT cache libraries in the build-linux job
+#   intentionally, since the time cost on linux-only builds
+#   is approx. 90 seconds and is irrelevant on a scheduled
+#   job.
+# 
+#   - Travis Heavener (December 2, 2026)
+# 
+###
+
 name: Weekly Distro Tests
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * 6"
+
+permissions:
+  contents: read
 
 jobs:
-  placeholder:
-    runs-on: ubuntu-slim
+  baseline:
+    uses: ./.github/workflows/build.yml
+
+  build-linux:
+    runs-on: ubuntu-22.04
+    env:
+      LINUX_ONLY: 1
     steps:
-      - run: echo "Weekly distro tests are available on the development branch."
+      - uses: actions/checkout@v7
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake nasm perl wget
+      - name: Build Linux Binary
+        run: |
+          make -j"$(nproc)" libs_no_deps
+          make -j"$(nproc)" linux
+      - uses: actions/upload-artifact@v7
+        with:
+          name: distro-test-binary-${{ github.run_id }}
+          path: bin/mercury
+          if-no-files-found: error
+          retention-days: 3
+          overwrite: true
+
+  distro:
+    needs: build-linux
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - ubuntu:24.04
+          - debian:13
+          - archlinux:latest
+          - kalilinux/kali-rolling
+          - fedora:43
+          - rockylinux:10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: distro-test-binary-${{ github.run_id }}
+          path: bin
+      - name: Configure Test Environment
+        run: |
+          cp conf/default/mimes.conf conf/mimes.conf
+          openssl req -x509 -newkey rsa:4096 -nodes -sha256 -days 1 \
+            -keyout conf/ssl/key.pem -out conf/ssl/cert.pem -subj "/CN=localhost"
+      - name: Run Distro Tests
+        env:
+          DISTRO_IMAGE: ${{ matrix.image }}
+        run: |
+          chmod +x bin/mercury
+          bash docker/run_tests.sh "$DISTRO_IMAGE"
+      - name: Summarize Result
+        if: always()
+        env:
+          DISTRO_IMAGE: ${{ matrix.image }}
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          printf '### %s\n\nResult: **%s**\n' "$DISTRO_IMAGE" "$JOB_STATUS" >> "$GITHUB_STEP_SUMMARY"

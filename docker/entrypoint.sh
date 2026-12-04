@@ -16,7 +16,8 @@ if [[ "$glibc" != "$HOST_GLIBC" ]] && [ "$(printf '%s\n' "$glibc" "$HOST_GLIBC" 
     exit 1
 fi
 
-# Installs Python per distro
+# Install Python dependencies per distro
+python=python3
 case "$PKG_MGR" in
     apt)
         DEBIAN_FRONTEND=noninteractive apt-get update 1>/dev/null
@@ -31,11 +32,13 @@ case "$PKG_MGR" in
             php-cgi php-fpm 1>/dev/null
         ;;
     dnf)
-        dnf makecache -y &>/dev/null
+        dnf makecache -y
         dnf install -y \
-            python3 python3-pip \
-            php-cgi php-fpm &>/dev/null
-        python3 -m pip install brotli zstandard psutil &>/dev/null
+            gcc python3 python3-devel python3-pip \
+            php-cgi php-fpm
+        python3 -m venv /tmp/mercury-test-venv
+        python=/tmp/mercury-test-venv/bin/python
+        "$python" -m pip install brotli zstandard psutil
         ;;
     *)
         echo "Unsupported package manager: $PKG_MGR" >&2
@@ -45,13 +48,11 @@ esac
 
 # Run tests
 set +e
-output=$(python3 ../tests/run.py 2>&1)
+"$python" ../tests/run.py
 code=$?
 set -e
 if [ $code -ne 0 ]; then
-    printf "%s\n" "$output"
-else
-    echo "Success."
+    if [ -f ../tests/logs/error.log ]; then cat ../tests/logs/error.log; fi
 fi
 
-exit 0
+exit "$code"

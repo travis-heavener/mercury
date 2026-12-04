@@ -16,9 +16,10 @@ import sys
 import time
 
 from fastcgi_backend import FastCGIBackend
-from harness import HOST, HOST_V6, mercury_process, PORT, run_suite, run_suites, TLS_PORT, tls_context
+from harness import HOST, HOST_V6, mercury_bin, mercury_process, PORT, run_suite, run_suites, TLS_PORT, tls_context
 from regressions import run_wire_regressions, WIRE_TEST_COUNT
 import test_backends
+import test_concurrency
 from test_case import load_runs, TestCase
 import test_limits
 import test_observability
@@ -29,21 +30,20 @@ ssl_ctx = tls_context()
 
 # Returns True if Mercury process is currently active
 def is_mercury_running():
-    process_name = None
-
     # Resolve platform binary name
     if sys.platform in ["win32", "cygwin"]:
-        process_name = "mercury.exe"
+        process_names = {"mercury.exe"}
     elif sys.platform == "linux":
-        process_name = "mercury"
+        process_names = {"mercury", "mercury-musl"}
     else:
         print(f"Unrecognized sys.platform: {sys.platform}")
         return True
 
     # Scan running processes for matching server binary
+    process_names.add(os.path.basename(mercury_bin()))
     for proc in psutil.process_iter(["name"]):
         try:
-            if proc.info["name"] == process_name:
+            if proc.info["name"] in process_names:
                 return True
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
@@ -217,7 +217,8 @@ if __name__ == "__main__":
         # Run private-port suites together (own ports and temp dirs), then shared-port backend suite alone
         suites_ok = [
             run_suites(("Rate Limiting and Connection Queue Tests", test_limits),
-                       ("Structured Logging and Metrics Tests", test_observability)),
+                       ("Structured Logging and Metrics Tests", test_observability),
+                       ("Concurrent HTTP and TLS Tests", test_concurrency)),
             run_suite("CGI and PHP-FPM Process Tests", test_backends),
         ]
 

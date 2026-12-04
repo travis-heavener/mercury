@@ -1,10 +1,10 @@
-name: Build & Test
+name: Build
 
 on:
   workflow_dispatch:
     inputs:
       debug:
-        description: 'Build with DEBUG=1 (-g -O0) and bypass binary cache'
+        description: 'Build with DEBUG=1 (-g -O0)'
         required: false
         type: boolean
         default: false
@@ -18,31 +18,20 @@ on:
       - "conf/**"
       - "Makefile"
       - "version.txt"
+      - ".github/actions/**"
       - ".github/workflows/**"
   pull_request:
     branches: ["main"]
 
 jobs:
-  Build:
+  #############################################################################################
+  ####                                  x86_64 Build                                       ####
+  #############################################################################################
+
+  Build-x86_64:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
-
-      # Cache build outputs by commit hash (bypassed in DEBUG mode)
-      - name: Cache Linux Binaries (Overwritten by Make -B Don't Worry)
-        if: ${{ !inputs.debug }}
-        uses: actions/cache@v6
-        with:
-          path: ./bin/mercury
-          key: mercury-linux-binaries-${{ github.sha }}
-
-      - name: Cache Windows Binaries (Overwritten by Make -B Don't Worry)
-        if: ${{ !inputs.debug }}
-        uses: actions/cache@v6
-        with:
-          path: ./bin/mercury.exe
-          key: mercury-windows-binaries-${{ github.sha }}
-          enableCrossOsArchive: true
 
       # Init build environment BEFORE libs
       - name: Make Clean
@@ -60,14 +49,13 @@ jobs:
         with:
           path: ./libs
           key: >-
-            ${{ runner.os }}-artifacts-${{
+            ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
               hashFiles(
-                '**/build_tools/lib_pugixml.sh',
-                '**/build_tools/lib_zlib.sh',
-                '**/build_tools/lib_openssl.sh',
-                '**/build_tools/lib_brotli.sh',
-                '**/build_tools/lib_zstd.sh',
-                '**/build_tools/dependencies.txt'
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'Makefile'
               )
             }}
 
@@ -100,27 +88,212 @@ jobs:
             sudo make -j$(nproc) -B
           fi
 
-      # Pass uncached debug binaries to downstream test workflows
-      - name: Upload Debug Binaries
-        if: ${{ inputs.debug == true }}
+      # Verify all binaries are built, throw error if not
+      - name: Verify Binaries Were Built
+        run: |
+          test -s bin/mercury
+          test -s bin/mercury.exe
+
+      # Verify the binary's architectures are correct
+      - name: Verify Binary Architectures
+        uses: ./.github/actions/verify-binary-architectures
+
+      - name: Upload Binaries
         uses: actions/upload-artifact@v7
         with:
-          name: mercury-binaries-debug-${{ github.run_id }}-${{ github.run_attempt }}
-          retention-days: 1
+          name: mercury-x86_64-binaries-${{ github.run_id }}
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
           path: |
             ./bin/mercury
             ./bin/mercury.exe
 
-  Run-Linux-Tests:
-    needs: Build
-    uses: ./.github/workflows/test-linux.yml
+  #############################################################################################
+  ####                                  ARM64 Build                                        ####
+  #############################################################################################
+
+  Build-ARM64:
+    runs-on: ubuntu-22.04-arm
+    steps:
+      - uses: actions/checkout@v7
+
+      # Init build environment BEFORE libs
+      - name: Make Clean
+        run: yes | make clean
+
+      # Make executables
+      - name: Make Executable Shell Scripts
+        run: |
+          sudo chmod +x ./build_tools/*.sh
+          sudo chmod +x ./build_tools/tools/*
+
+      # Mark artifacts for caching
+      - name: Cache Library Artifacts
+        uses: actions/cache@v6
+        with:
+          path: ./libs
+          key: >-
+            ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
+              hashFiles(
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'build_tools/install_llvm_mingw.sh',
+                'Makefile'
+              )
+            }}
+
+      # Install & cache APT deps
+      - name: Install APT Deps
+        uses: awalsh128/cache-apt-pkgs-action@latest
+        with:
+          packages: build-essential cmake perl wget xz-utils
+          version: arm64-linux-1
+
+      - name: Install Windows ARM64 Toolchain
+        run: |
+          bash build_tools/install_llvm_mingw.sh "$RUNNER_TEMP/llvm-mingw"
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
+
+      - name: Build Libs
+        run: |
+          if ! ./build_tools/validate_libs.sh --q --windows; then
+            make -j$(nproc) libs_no_deps
+          fi
+
+      # Build
+      - name: Build Mercury Binaries
+        env:
+          IS_DEBUG: ${{ inputs.debug == true }}
+        run: |
+          if [ "$IS_DEBUG" = "true" ]; then
+            make -j$(nproc) -B linux windows DEBUG=1
+          else
+            make -j$(nproc) -B linux windows
+          fi
+
+      # Verify the binary's architectures are correct
+      - name: Verify Binary Architectures
+        uses: ./.github/actions/verify-binary-architectures
+
+      - name: Upload Binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: mercury-arm64-binaries-${{ github.run_id }}
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+          path: |
+            ./bin/mercury
+            ./bin/mercury.exe
+
+  #############################################################################################
+  ####                                 Linux Builds (musl)                                 ####
+  #############################################################################################
+
+  Build-x86_64-musl:
+    runs-on: ubuntu-22.04
+    env:
+      ALPINE_VERSION: &musl-alpine-version 3.24.4
+      ARTIFACT_ARCH: x86_64
+    outputs: &musl-build-outputs
+      alpine-version: ${{ env.ALPINE_VERSION }}
+      artifact-name: mercury-${{ env.ARTIFACT_ARCH }}-musl-binaries-${{ github.run_id }}
+    steps: &musl-build-steps
+      - uses: actions/checkout@v7
+
+      - name: Cache Library Artifacts
+        uses: actions/cache@v6
+        with:
+          path: ./libs
+          key: >-
+            ${{ runner.os }}-${{ runner.arch }}-musl-alpine-${{ env.ALPINE_VERSION }}-artifacts-${{
+              hashFiles(
+                'build_tools/lib_*.sh',
+                'build_tools/validate_libs.sh',
+                'build_tools/tools/*',
+                'build_tools/dependencies.txt',
+                'Makefile'
+              )
+            }}
+
+      - name: Build and Verify Mercury in Alpine
+        env:
+          BUILD_DEBUG: ${{ inputs.debug == true && '1' || '0' }}
+        run: |
+          docker run --rm -i \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/workspace" \
+            --workdir /workspace \
+            --env "BUILD_USER=$(id -u):$(id -g)" \
+            --env BUILD_DEBUG \
+            --env LINUX_ONLY=1 \
+            "alpine:$ALPINE_VERSION" sh -euc '
+              apk add --no-cache bash build-base ca-certificates cmake flock grep \
+                libgcc-static linux-headers perl su-exec wget
+
+              exec su-exec "$BUILD_USER" bash -euo pipefail -s
+            ' <<'BUILD_SCRIPT'
+          if ! ./build_tools/validate_libs.sh --q; then
+            make -j"$(nproc)" libs_no_deps
+          fi
+          make -j"$(nproc)" DEBUG="$BUILD_DEBUG" linux
+
+          test -s bin/mercury-musl
+          BUILD_SCRIPT
+
+      - name: Upload Musl Binary
+        uses: actions/upload-artifact@v7
+        with:
+          name: mercury-${{ env.ARTIFACT_ARCH }}-musl-binaries-${{ github.run_id }}
+          retention-days: 3
+          if-no-files-found: error
+          overwrite: true
+          path: ./bin/mercury-musl
+
+  Build-ARM64-musl:
+    runs-on: ubuntu-22.04-arm
+    env:
+      ALPINE_VERSION: *musl-alpine-version
+      ARTIFACT_ARCH: arm64
+    outputs: *musl-build-outputs
+    steps: *musl-build-steps
+
+  #############################################################################################
+  ####                                  Invoke Tests                                       ####
+  #############################################################################################
+
+  Tests-x86_64:
+    needs: Build-x86_64
+    uses: ./.github/workflows/tests.yml
     with:
-      artifact-name: mercury-binaries-debug-${{ github.run_id }}-${{ github.run_attempt }}
+      linux-runner: ubuntu-24.04
+      windows-runner: windows-latest
+      artifact-name: mercury-x86_64-binaries-${{ github.run_id }}
       debug: ${{ inputs.debug == true }}
 
-  Run-Windows-Tests:
-    needs: Build
-    uses: ./.github/workflows/test-windows.yml
+  Tests-ARM64:
+    needs: Build-ARM64
+    uses: ./.github/workflows/tests.yml
     with:
-      artifact-name: mercury-binaries-debug-${{ github.run_id }}-${{ github.run_attempt }}
+      linux-runner: ubuntu-24.04-arm
+      windows-runner: windows-11-arm
+      artifact-name: mercury-arm64-binaries-${{ github.run_id }}
       debug: ${{ inputs.debug == true }}
+
+  Tests-x86_64-musl:
+    needs: Build-x86_64-musl
+    uses: ./.github/workflows/tests-musl.yml
+    with:
+      linux-runner: ubuntu-24.04
+      alpine-version: ${{ needs.Build-x86_64-musl.outputs.alpine-version }}
+      artifact-name: ${{ needs.Build-x86_64-musl.outputs.artifact-name }}
+
+  Tests-ARM64-musl:
+    needs: Build-ARM64-musl
+    uses: ./.github/workflows/tests-musl.yml
+    with:
+      linux-runner: ubuntu-24.04-arm
+      alpine-version: ${{ needs.Build-ARM64-musl.outputs.alpine-version }}
+      artifact-name: ${{ needs.Build-ARM64-musl.outputs.artifact-name }}

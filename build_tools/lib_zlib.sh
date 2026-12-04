@@ -5,31 +5,28 @@ set -e
 # CD into project directory
 cd "$(dirname "$0")/../"
 
-lockfile="/tmp/libs.lock"
-exec 200>"$lockfile"
-flock -x 200
-if [ ! -d "libs" ]; then
-    mkdir libs
-fi
-flock -u 200
+mkdir -p libs
 
 TOOLS_PATH=$(pwd)/build_tools/tools
 cd libs
 LIB_PATH=$(pwd)
 
-if [ -d "zlib" ]; then
-    if [ -t 0 ]; then
-        read -r -p "This operation will overwrite an existing build of Zlib. Continue? [y/N] " res
-        res=$(echo $res | tr '[:upper:]' '[:lower:]') # Lowercase
-        if [[ "$res" =~ ^(yes|y)$ ]]; then
-            rm -rf zlib
-        else
-            echo "Aborting..."
-            exit 0
-        fi
-    else
-        rm -rf zlib
+linux_libc=$(bash "$TOOLS_PATH/linux_libc")
+install_dir="zlib/linux-$linux_libc"
+exec 201<"$TOOLS_PATH/../lib_zlib.sh"
+flock -x 201
+if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "zlib/windows" ) ]] && [ -t 0 ]; then
+    read -r -p "This operation will overwrite an existing build of zlib. Continue? [y/N] " res
+    if [[ ! "${res,,}" =~ ^(yes|y)$ ]]; then
+        echo "Aborting..."
+        exit 0
     fi
+fi
+
+"$TOOLS_PATH/update_artifact" "zlib" --invalidate
+"$TOOLS_PATH/safe_rm" "$install_dir"
+if [[ "$LINUX_ONLY" != 1 ]]; then
+    "$TOOLS_PATH/safe_rm" "zlib/windows"
 fi
 
 # Fetch version
@@ -45,8 +42,7 @@ $TOOLS_PATH/safe_rm "zlib-$version.tar.gz"
 wget -q --no-check-certificate "https://github.com/madler/zlib/releases/download/v$version/zlib-$version.tar.gz"
 echo "Fetched Zlib archive."
 
-mkdir zlib
-mkdir zlib/linux zlib/linux/include zlib/linux/lib
+mkdir -p "$install_dir/include" "$install_dir/lib"
 if [ "$LINUX_ONLY" != "1" ]; then
     mkdir zlib/windows zlib/windows/include zlib/windows/lib
 fi
@@ -69,32 +65,38 @@ mv "zlib-$version-linux/LICENSE" ../licenses/zlib_LICENSE.txt
     ./configure --static 1> /dev/null
     make -j$(nproc) libz.a &> /dev/null
 
-    cp zlib.h "$LIB_PATH/zlib/linux/include/"
-    cp zconf.h "$LIB_PATH/zlib/linux/include/"
-    mv libz.a "$LIB_PATH/zlib/linux/lib/"
+    cp zlib.h "$LIB_PATH/$install_dir/include/"
+    cp zconf.h "$LIB_PATH/$install_dir/include/"
+    mv libz.a "$LIB_PATH/$install_dir/lib/"
 ) &
+build_pids=("$!")
 
 if [ "$LINUX_ONLY" != "1" ]; then
     (
         cd "zlib-$version-windows"
 
-        MAKEFILE_PATH="win32/Makefile.gcc"
-        sed -i 's/^PREFIX *=.*$/PREFIX=x86_64-w64-mingw32-/' "$MAKEFILE_PATH"
-        if command -v x86_64-w64-mingw32-gcc-win32 >/dev/null 2>&1; then
-            sed -i 's/^CC *=.*$/CC=\$(PREFIX)gcc-win32/' "$MAKEFILE_PATH"
-        else
-            sed -i 's/^CC *=.*$/CC=\$(PREFIX)gcc/' "$MAKEFILE_PATH"
+        win_prefix=${WIN_PREFIX:-x86_64-w64-mingw32}
+        win_cc=${WIN_CC:-x86_64-w64-mingw32-gcc}
+        if [[ "$win_prefix" == x86_64-w64-mingw32 ]] && command -v "$win_prefix-gcc-win32" >/dev/null 2>&1; then
+            win_cc="$win_prefix-gcc-win32"
         fi
 
-        make -j$(nproc) -f "$MAKEFILE_PATH" libz.a &> /dev/null
+        make -j$(nproc) -f win32/Makefile.gcc libz.a PREFIX="$win_prefix-" CC="$win_cc" > /dev/null
 
         cp zlib.h "$LIB_PATH/zlib/windows/include/"
         cp zconf.h "$LIB_PATH/zlib/windows/include/"
         mv libz.a "$LIB_PATH/zlib/windows/lib/"
     ) &
+    build_pids+=("$!")
 fi
 
-wait
+build_status=0
+for pid in "${build_pids[@]}"; do
+    wait "$pid" || build_status=$?
+done
+if (( build_status != 0 )); then
+    exit "$build_status"
+fi
 
 # ==== Clean Up ====
 cd "$LIB_PATH"

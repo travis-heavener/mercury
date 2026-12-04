@@ -96,6 +96,10 @@ Comparison uses Apache as baseline when present, otherwise Nginx.
 
 Download the latest release archive from [mercury.wowtravis.com](https://mercury.wowtravis.com) or the [Releases](https://github.com/travis-heavener/mercury/releases) page.
 
+For ARM64, choose `Linux_arm64_<version>.tar.gz` for glibc Linux or `Windows_arm64_<version>.zip` for Windows on GitHub Releases.
+
+On Alpine and other musl distributions, download `Linux_musl_x86_64_<version>.tar.gz` or `Linux_musl_arm64_<version>.tar.gz` from GitHub Releases and use the updater bundled with that archive.
+
 - **Linux**: `./bin/mercury [options]`
 - **Windows**: `bin\mercury.exe [options]`
 
@@ -200,6 +204,22 @@ python conf\update.py
 
 The updater safely stages the latest release in an isolated temporary directory, creates a timestamped backup of your configuration (`conf/mercury.conf.bak.<timestamp>`), reconciles any newly introduced XML settings without overwriting your custom ports, rules, or security salts, validates the updated binary syntax w/ `-t`, and automatically rolls back if syntax verification fails.
 
+#### Upgrading to v0.42.0 from an earlier release
+
+Earlier updaters can detect v0.42.0, but they select the first archive for your operating system. Now that each operating system has multiple archives, use `--archive` for this one-time upgrade to select the x64 build explicitly.
+
+Stop Mercury, download `Linux_v0_42_0.tar.gz` (x86_64 glibc) or `Windows_v0_42_0.zip` (x64) from the [v0.42.0 release](https://github.com/travis-heavener/mercury/releases/tag/v0.42.0), and compare the archive's SHA-256 digest with the release notes. Then run the appropriate command from your existing Mercury installation, replacing the example path with the location of the downloaded archive:
+
+```bash
+# Linux
+python3 conf/update.py --archive /path/to/Linux_v0_42_0.tar.gz
+
+# Windows
+python conf\update.py --archive "C:\path\to\Windows_v0_42_0.zip"
+```
+
+Extract the verified archive and copy its `conf/update.py` over the copy in your existing installation. The older updater leaves that file in place during an upgrade. Use the new copy for future automatic updates. It selects the archive for your architecture and, on Linux, your libc.
+
 ### Troubleshooting
 
 - **Linux (glibc mismatch)**: Prebuilt binaries are compiled against glibc 2.35 (Ubuntu 22.04). If you encounter `SIGFPE` or dynamic loader errors on older distributions, build from source via `make linux`.
@@ -221,15 +241,28 @@ Developers and automated agents should reference [`AGENTS.md`](AGENTS.md) and th
 
 ```bash
 make clean      # Clean previous build artifacts
-make lib_deps   # Install build dependencies (APT, Pacman, DNF)
-make libs -j    # Build static dependencies (OpenSSL, Brotli, Zstd, Zlib, PugiXML)
-make linux      # Compile bin/mercury
-make windows    # Cross-compile bin/mercury.exe (MinGW-w64)
+make libs -j    # Install build dependencies and build static libraries
+make linux      # Compile bin/mercury OR bin/mercury-musl (see below)
+make windows    # Cross-compile bin/mercury.exe
 ```
+
+`make linux` produces `bin/mercury` on glibc and `bin/mercury-musl` on musl. On minimal Alpine, install Bash and Make first with `apk add bash make`. Use a matching container to build for a different libc.
+
+Run `make libs` again after switching architecture or libc, or when upgrading from a lockfile that lacks a libc identifier.
+
+Use `make windows` to build `bin/mercury.exe` or `make all` to build both targets. On ARM64 and musl hosts, `make all` defaults to Linux-only if the Windows compiler is missing. To cross-build for Windows ARM64, put LLVM-MinGW on `PATH` before running `make libs`.
+
+```bash
+bash build_tools/install_llvm_mingw.sh "$PWD/build/llvm-mingw"
+export PATH="$PWD/build/llvm-mingw/bin:$PATH"
+```
+
+CI builds glibc and Windows binaries on Ubuntu 22.04 and builds and tests musl binaries in Alpine containers. Both use native x86_64 and ARM64 runners.
 
 - **Debug Builds**: Run `DEBUG=1 make -j -B` to compile with `-g -O0` with unoptimized debug symbols.
 - **Running Tests**: Run `python3 tests/run.py` to execute the JSON test cases and socket wire regressions (requires `brotli`, `zstandard`, `psutil`, and generated TLS certs via `make cert`).
-- **Multi-Distro Testing**: Run `make docker_tests` to execute tests across Ubuntu, Debian, Alpine, Fedora, and Arch containers.
+- **Musl Tests**: Run `MERCURY_BIN=bin/mercury-musl python3 tests/run.py` in a musl environment.
+- **Multi-Distro Testing**: Run `make docker_tests` to execute tests across various glibc containers.
 
 See [`agents/WORKFLOWS.md`](agents/WORKFLOWS.md) and [`agents/TESTING.md`](agents/TESTING.md) for complete runbooks.
 

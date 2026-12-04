@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+
+# Detect libc used by native Linux toolchain
+if [[ $(getconf GNU_LIBC_VERSION 2>/dev/null) == glibc\ * ]]; then
+    echo glibc
+elif [[ $(ldd --version 2>&1) == *"musl libc"* ]] || [[ -e "/lib/ld-musl-$(uname -m).so.1" ]]; then
+    echo musl
+else
+    echo "Unable to identify native Linux libc" >&2
+    exit 1
+fi

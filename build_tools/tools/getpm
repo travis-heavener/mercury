@@ -7,6 +7,8 @@ elif command -v pacman >/dev/null 2>&1; then
     echo "pacman"
 elif command -v dnf >/dev/null 2>&1; then
     echo "dnf"
+elif command -v apk >/dev/null 2>&1; then
+    echo "apk"
 else
     echo "unsupported"
 fi

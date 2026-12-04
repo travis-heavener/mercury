@@ -1,35 +1,43 @@
 #!/usr/bin/env bash
 
-#
-# Updates artifacts.lock's dependency and version
-#
-# Usage (ex. update OpenSSL to v3.6.0):
-#   ./update_artifact "openssl" "3.6.0"
-#
+set -e
 
+# Invalidate or record a dependency build under the active Linux target
 # CD into libs directory
 cd "$(dirname "$0")/../../"
+linux_libc=$(bash build_tools/tools/linux_libc)
+target="$(uname -m)/$linux_libc"
+name="$1"
+version="$2"
 
-lockfile="/tmp/libs.lock"
-exec 200>"$lockfile"
-flock -x 200
-if [ ! -d "libs" ]; then
-    mkdir libs
-fi
-flock -u 200
-
+mkdir -p libs
 cd libs
-
-lockfile="/tmp/artifacts_lock.lock"
-exec 200>"$lockfile"
+exec 200<../build_tools/tools/update_artifact
 flock -x 200
-if [ ! -e "artifacts.lock" ]; then
-    echo "" > artifacts.lock
-fi
-flock -u 200
 
-if grep -q "^$1=" artifacts.lock; then
-    sed -i "s/^$1=.*$/$1=$2/" artifacts.lock
+touch artifacts.lock
+pending=$(mktemp .artifacts.lock.XXXXXX)
+trap 'rm -f "$pending"' EXIT
+active=$(sed -n 's/^target=//p' artifacts.lock)
+
+if [[ "$name" != pugixml && "$active" != "$target" ]]; then
+    if [[ "$version" != --invalidate ]]; then
+        echo "Library target changed during build. Rebuild $name for $target." >&2
+        exit 1
+    fi
+    printf 'target=%s\n' "$target" > "$pending"
+    awk '/^pugixml=/' artifacts.lock >> "$pending"
 else
-    { echo "$1=$2"; cat artifacts.lock; } > temp && mv temp artifacts.lock
+    awk -F= -v name="$name" -v linux_only="${LINUX_ONLY:-}" '
+        $1 != name && (linux_only == "1" || $1 != name "_windows")
+    ' artifacts.lock > "$pending"
 fi
+
+if [[ "$version" != --invalidate ]]; then
+    printf '%s=%s\n' "$name" "$version" >> "$pending"
+    if [[ "$name" != pugixml && "${LINUX_ONLY:-}" != 1 ]]; then
+        printf '%s_windows=%s\n' "$name" "$version" >> "$pending"
+    fi
+fi
+
+mv "$pending" artifacts.lock

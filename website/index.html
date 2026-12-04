@@ -113,6 +113,17 @@
                 </div>
                 <p class="release-subtext">Official pre-compiled release binaries and source distributions</p>
 
+                <div class="platform-selector">
+                    <label for="latest-linux-platform">Linux architecture and libc:</label>
+                    <div class="custom-select-wrapper">
+                        <select id="latest-linux-platform">
+                            <option value="glibc-x86_64">x86_64 (glibc)</option>
+                            <option value="glibc-arm64" disabled>ARM64 (glibc)</option>
+                            <option value="musl-x86_64" disabled>x86_64 (musl)</option>
+                            <option value="musl-arm64" disabled>ARM64 (musl)</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="download-button-row">
                     <a class="windows" href="https://github.com/travis-heavener/mercury/releases/latest">
                         <span class="btn-primary-text">Download for Windows</span>
@@ -120,7 +131,7 @@
                     </a>
                     <a class="linux" href="https://github.com/travis-heavener/mercury/releases/latest">
                         <span class="btn-primary-text">Download for Linux</span>
-                        <span class="btn-sub-text">x64 (.tar.gz)</span>
+                        <span class="btn-sub-text">x86_64, glibc (.tar.gz)</span>
                     </a>
                     <a class="github" href="https://github.com/travis-heavener/mercury" target="_blank" rel="noopener">
                         <span class="btn-primary-text">Visit GitHub</span>
@@ -137,6 +148,15 @@
                         <p class="section-tagline">Pre-compiled 64-bit binaries for Windows 10, 11, and Server</p>
                     </div>
                     <h3><a href="https://github.com/travis-heavener/mercury/releases" target="_blank" rel="noopener">View All Releases</a></h3>
+                </div>
+                <div class="platform-selector">
+                    <label for="windows-arch">Architecture:</label>
+                    <div class="custom-select-wrapper">
+                        <select id="windows-arch">
+                            <option value="x64">x64</option>
+                            <option value="arm64">ARM64</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="table-scroll-container">
                     <table id="downloads-windows-table">
@@ -174,6 +194,17 @@
                     </div>
                 </div>
 
+                <div class="platform-selector" id="linux-platform-selector">
+                    <label for="linux-platform">Linux binary:</label>
+                    <div class="custom-select-wrapper">
+                        <select id="linux-platform">
+                            <option value="glibc-x86_64">x86_64 (glibc)</option>
+                            <option value="glibc-arm64">ARM64 (glibc)</option>
+                            <option value="musl-x86_64">x86_64 (musl)</option>
+                            <option value="musl-arm64">ARM64 (musl)</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="table-scroll-container">
                     <table id="downloads-linux-table">
                         <thead>

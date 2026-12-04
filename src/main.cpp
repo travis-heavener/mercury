@@ -1,9 +1,9 @@
 #include <atomic>
+#include <csignal>
 #include <iostream>
-#include <signal.h>
 
 #ifndef _WIN32
-    #if defined(__GLIBC__) || defined(__linux__)
+    #ifdef __GLIBC__
         #include <malloc.h>
     #endif
     #include <sys/stat.h>
@@ -164,7 +164,7 @@ int main(int argc, char* argv[]) {
         // Set standard umask
         umask(0022);
 
-        #if defined(__GLIBC__)
+        #ifdef __GLIBC__
             // Cap memory arenas and set trim threshold to prevent multi-threaded heap bloat
             #ifdef M_ARENA_MAX
                 mallopt(M_ARENA_MAX, 2);

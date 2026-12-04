@@ -5,33 +5,26 @@ set -e
 # CD into project directory
 cd "$(dirname "$0")/../"
 
-lockfile="/tmp/libs.lock"
-exec 200>"$lockfile"
-flock -x 200
-if [ ! -d "libs" ]; then
-    mkdir libs
-fi
-flock -u 200
+mkdir -p libs
 
 TOOLS_PATH=$(pwd)/build_tools/tools
 cd libs
 LIB_PATH=$(pwd)
 
 # Clean existing
-if [ -d "pugixml" ]; then
-    if [ -t 0 ]; then
-        read -r -p "This operation will overwrite an existing build of PugiXML. Continue? [y/N] " res
-        res=$(echo $res | tr '[:upper:]' '[:lower:]') # Lowercase
-        if [[ "$res" =~ ^(yes|y)$ ]]; then
-            rm -rf pugixml
-        else
-            echo "Aborting..."
-            exit 0
-        fi
-    else
-        rm -rf pugixml
+install_dir=pugixml
+exec 201<"$TOOLS_PATH/../lib_pugixml.sh"
+flock -x 201
+if [[ -d "$install_dir" ]] && [ -t 0 ]; then
+    read -r -p "This operation will overwrite an existing build of pugixml. Continue? [y/N] " res
+    if [[ ! "${res,,}" =~ ^(yes|y)$ ]]; then
+        echo "Aborting..."
+        exit 0
     fi
 fi
+
+"$TOOLS_PATH/update_artifact" "pugixml" --invalidate
+"$TOOLS_PATH/safe_rm" "$install_dir"
 
 # Fetch version
 version=$( cat ../build_tools/dependencies.txt | grep -Po "(?<=^PUGIXML=)(.*)$" )
