@@ -1,5 +1,15 @@
 [
     {
+        "name": "v0.42.0",
+        "date": 1796360632734,
+        "linuxHash": "735116f85c4c4b3178b1ee9d10472ceb6e9823c3223a36c6921dcf7b414ecc57",
+        "winHash": "65a4b4b8c71fff54490620839531ecbebfdf9b3a7803ace9acd0845656c70401",
+        "linuxHashArm64": "f01a65b7443eec5dcfed22b2fa54ebaad7be53f97987345a24292f03fab94385",
+        "winHashArm64": "59c90849c1a9a4f17e87e9b0f2e114d5d74115bf7fcb69a985902a7dbed418bf",
+        "linuxMuslHash": "5f9efcd64e38239a2c7710c40df78e22e148b34d954dfa8112259d62a9670dc2",
+        "linuxMuslHashArm64": "e9f422c95865b99c66155aba7d147c6d28454da63b5f2908d0c842d2534317a2"
+    },
+    {
         "name": "v0.41.1",
         "date": 1794989191553,
         "linuxHash": "3e7fff616a20213ec644aca4bdb99ec63d75028d0e693fead47e6401636f63d1",
