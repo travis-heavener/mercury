@@ -9,7 +9,7 @@ case "$(uname -m)" in
 esac
 
 # CD into project directory
-cd "$(dirname "$0")/../"
+cd "$(dirname "$0")/../../"
 
 mkdir -p libs
 
@@ -37,7 +37,7 @@ if [[ "$LINUX_ONLY" != 1 ]]; then
 fi
 
 # Fetch version
-version=$( cat ../build_tools/dependencies.txt | grep -Po "(?<=^OPENSSL=)(.*)$" )
+version=$( cat ../build_tools/build/dependencies.txt | grep -Po "(?<=^OPENSSL=)(.*)$" )
 
 # Clean existing
 $TOOLS_PATH/safe_rm "openssl-$version"

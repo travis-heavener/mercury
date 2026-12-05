@@ -6,9 +6,9 @@ on:
     paths:
       - "website/**"
       - "CONFIG.md"
-      - "build_tools/make_docs.py"
-      - "build_tools/docs_template.html"
-      - "build_tools/docs-requirements.txt"
+      - "build_tools/docs/make_docs.py"
+      - "build_tools/docs/docs_template.html"
+      - "build_tools/docs/docs-requirements.txt"
       - "tests/test_make_docs.py"
       - "tests/test_docs_navigation.js"
       - "tests/test_website_analytics.js"
@@ -19,9 +19,9 @@ on:
     paths:
       - "website/**"
       - "CONFIG.md"
-      - "build_tools/make_docs.py"
-      - "build_tools/docs_template.html"
-      - "build_tools/docs-requirements.txt"
+      - "build_tools/docs/make_docs.py"
+      - "build_tools/docs/docs_template.html"
+      - "build_tools/docs/docs-requirements.txt"
       - "tests/test_make_docs.py"
       - "tests/test_docs_navigation.js"
       - "tests/test_website_analytics.js"
@@ -48,11 +48,11 @@ jobs:
       #################### GENERATE DOCS ####################
       - name: Generate Configuration Reference
         run: |
-          python3 -m pip install -r build_tools/docs-requirements.txt
+          python3 -m pip install -r build_tools/docs/docs-requirements.txt
           python3 -m unittest discover -s tests -p test_make_docs.py
           node tests/test_docs_navigation.js
           node tests/test_website_analytics.js
-          python3 build_tools/make_docs.py
+          python3 build_tools/docs/make_docs.py
 
       #################### MINIFY ####################
       - name: Minify

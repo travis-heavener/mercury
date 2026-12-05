@@ -5,7 +5,7 @@
 #
 
 # CD into project directory
-cd "$(dirname "$0")/../"
+cd "$(dirname "$0")/../../"
 
 quiet=false
 check_windows=false
@@ -21,13 +21,13 @@ linux_libc=$(bash build_tools/tools/linux_libc) || exit 1
 linux_platform=linux-$linux_libc
 
 # Declare versions
-BROTLI_VERSION=$(    cat ./build_tools/dependencies.txt | grep -Po "(?<=^BROTLI=)(.*)$" )
-OPENSSL_VERSION=$(   cat ./build_tools/dependencies.txt | grep -Po "(?<=^OPENSSL=)(.*)$" )
-ZLIB_VERSION=$(      cat ./build_tools/dependencies.txt | grep -Po "(?<=^ZLIB=)(.*)$" )
-PUGIXML_VERSION=$(   cat ./build_tools/dependencies.txt | grep -Po "(?<=^PUGIXML=)(.*)$" )
-ZSTD_VERSION=$(      cat ./build_tools/dependencies.txt | grep -Po "(?<=^ZSTD=)(.*)$" )
-GPP_VERSION=$(       cat ./build_tools/dependencies.txt | grep -Po "(?<=^GPP=)(.*)$" )
-MINGW_W64_VERSION=$( cat ./build_tools/dependencies.txt | grep -Po "(?<=^MINGW_W64=)(.*)$" )
+BROTLI_VERSION=$(    cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^BROTLI=)(.*)$" )
+OPENSSL_VERSION=$(   cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^OPENSSL=)(.*)$" )
+ZLIB_VERSION=$(      cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^ZLIB=)(.*)$" )
+PUGIXML_VERSION=$(   cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^PUGIXML=)(.*)$" )
+ZSTD_VERSION=$(      cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^ZSTD=)(.*)$" )
+GPP_VERSION=$(       cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^GPP=)(.*)$" )
+MINGW_W64_VERSION=$( cat ./build_tools/build/dependencies.txt | grep -Po "(?<=^MINGW_W64=)(.*)$" )
 
 if ! cd libs 2>/dev/null || [[ ! -f artifacts.lock ]]; then
     echo 'Missing library artifacts. Run `make libs`.'

@@ -3,7 +3,7 @@
 # Cleans and initializes the repository
 
 # CD into project directory
-cd "$(dirname "$0")/../"
+cd "$(dirname "$0")/../../"
 
 # Confirm execution
 read -r -p "This operation will overwrite any config files, logs, libraries, builds, and releases. Continue? [y/N] " res

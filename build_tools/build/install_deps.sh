@@ -6,7 +6,7 @@ set -e
 cd "$(dirname "$0")/"
 
 # Installs *all* deps needed to rebuild Mercury
-PKG_MGR=$("./tools/getpm")
+PKG_MGR=$("../tools/getpm")
 
 mingw_packages=()
 if [[ "$LINUX_ONLY" != 1 && "$(uname -m)" == x86_64 ]]; then

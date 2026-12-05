@@ -8,9 +8,9 @@ from pathlib import Path
 import markdown
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "CONFIG.md"
-TEMPLATE = ROOT / "build_tools" / "docs_template.html"
+TEMPLATE = ROOT / "build_tools" / "docs" / "docs_template.html"
 OUTPUT = ROOT / "website" / "docs" / "index.html"
 
 

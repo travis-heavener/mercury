@@ -253,7 +253,7 @@ Run `make libs` again after switching architecture or libc, or when upgrading fr
 Use `make windows` to build `bin/mercury.exe` or `make all` to build both targets. On ARM64 and musl hosts, `make all` defaults to Linux-only if the Windows compiler is missing. To cross-build for Windows ARM64, put LLVM-MinGW on `PATH` before running `make libs`.
 
 ```bash
-bash build_tools/install_llvm_mingw.sh "$PWD/build/llvm-mingw"
+bash build_tools/build/install_llvm_mingw.sh "$PWD/build/llvm-mingw"
 export PATH="$PWD/build/llvm-mingw/bin:$PATH"
 ```
 
@@ -271,8 +271,8 @@ See [`agents/WORKFLOWS.md`](agents/WORKFLOWS.md) and [`agents/TESTING.md`](agent
 The website's configuration reference is generated from `CONFIG.md`. To rebuild it locally:
 
 ```bash
-python3 -m pip install -r build_tools/docs-requirements.txt
-python3 build_tools/make_docs.py
+python3 -m pip install -r build_tools/docs/docs-requirements.txt
+python3 build_tools/docs/make_docs.py
 ```
 
 Open `website/docs/index.html` to preview it. The website workflow regenerates the reference before deployment.

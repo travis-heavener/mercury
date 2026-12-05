@@ -3,7 +3,7 @@
 set -e
 
 # CD into project directory
-cd "$(dirname "$0")/../"
+cd "$(dirname "$0")/../../"
 
 mkdir -p libs
 
@@ -30,7 +30,7 @@ if [[ "$LINUX_ONLY" != 1 ]]; then
 fi
 
 # Fetch version
-version=$( cat ../build_tools/dependencies.txt | grep -Po "(?<=^ZSTD=)(.*)$" )
+version=$( cat ../build_tools/build/dependencies.txt | grep -Po "(?<=^ZSTD=)(.*)$" )
 
 # Clean existing
 $TOOLS_PATH/safe_rm "zstd-$version"

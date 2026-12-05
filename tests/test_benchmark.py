@@ -16,8 +16,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest import mock
 
-from build_tools import benchmark as bench
-from build_tools import update_benchmark_readme as readme
+from build_tools.benchmark import benchmark as bench
+from build_tools.benchmark import update_benchmark_readme as readme
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,7 +69,7 @@ class MemorySamplerTests(unittest.TestCase):
         child_proc.memory_full_info.return_value = mock.Mock(pss=1048576, rss=2097152)
         parent_proc.children.return_value = [child_proc]
 
-        with mock.patch("build_tools.benchmark.psutil.Process", return_value=parent_proc):
+        with mock.patch("build_tools.benchmark.benchmark.psutil.Process", return_value=parent_proc):
             total_mb = sampler.sample_now()
             self.assertAlmostEqual(total_mb, 3.0)
 

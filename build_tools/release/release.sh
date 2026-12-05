@@ -2,7 +2,7 @@
 set -e
 
 # CD into project directory
-cd "$(dirname "$0")/../"
+cd "$(dirname "$0")/../../"
 TOOLS_PATH=$(pwd)/build_tools/tools
 
 # Select binary directories
@@ -86,7 +86,7 @@ mkdir "./$VERSION/bin"
 
 # ==== Update README.md to README.txt ====
 
-python3 ../build_tools/release_readme_maker.py "./$VERSION/README.md"
+python3 ../build_tools/release/release_readme_maker.py "./$VERSION/README.md"
 mv "./$VERSION/README.md" "./$VERSION/README.txt"
 
 # ==== Linux Build ====
@@ -181,7 +181,7 @@ rm -rf temp_release
 
 # ==== Update Releases JSON File ====
 
-python3 ./build_tools/update_releases.py "$VERSION" "${release_hashes[@]}"
+python3 ./build_tools/release/update_releases.py "$VERSION" "${release_hashes[@]}"
 
 # ==== Update Latest Version Placeholder ====
 

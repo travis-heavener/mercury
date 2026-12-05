@@ -5,7 +5,7 @@ import re
 import unittest
 from html.parser import HTMLParser
 
-from build_tools.make_docs import SOURCE, TEMPLATE, render_docs
+from build_tools.docs.make_docs import SOURCE, TEMPLATE, render_docs
 
 
 # Collect local anchors to detect broken documentation links

@@ -8,7 +8,7 @@ const source = fs.readFileSync("website/analytics.js", "utf8");
 const key = "mercury-analytics-opt-out";
 
 // Verify both page templates load shared script and expose preference control
-for (const [path, script] of [["website/index.html", "analytics.js"], ["build_tools/docs_template.html", "../analytics.js"]]) {
+for (const [path, script] of [["website/index.html", "analytics.js"], ["build_tools/docs/docs_template.html", "../analytics.js"]]) {
     const html = fs.readFileSync(path, "utf8");
     assert.ok(html.includes(`src="${script}"`));
     assert.ok(html.includes('id="analytics-status"'));

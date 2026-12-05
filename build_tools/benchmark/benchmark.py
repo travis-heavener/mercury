@@ -1014,7 +1014,7 @@ class Discovery:
     def repo_root() -> str:
         # Resolve repository root from script location
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        return os.path.abspath(os.path.join(script_dir, ".."))
+        return os.path.abspath(os.path.join(script_dir, "..", ".."))
 
     @classmethod
     def find_mercury(cls, override_path: Optional[str] = None) -> Optional[str]:
