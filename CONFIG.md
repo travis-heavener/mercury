@@ -1,64 +1,68 @@
-# CONFIG.md
+# Configuration Reference
 
-The Mercury HTTP server provides a highly customizable configuration interface in `conf/mercury.conf`.
+<a id="configmd"></a>The Mercury HTTP server provides a highly customizable configuration interface in `conf/mercury.conf`.
 
 All configuration nodes must be wrapped within a singular `<Mercury>` root node. All child nodes are optional; any omitted setting automatically falls back to its documented default value. Command-line flags (such as `-p, --port` and `-r, --root`) take precedence over both configured and default values.
 
+This reference is also available as a [browsable documentation page](https://mercury.wowtravis.com/docs/).
+
 ## Table of Contents
 
-### General
+### Server & TLS
 - [DocumentRoot](#documentroot)
-- [BindAddressIPv4](#bindaddressipv4)
-- [BindAddressIPv6](#bindaddressipv6)
 - [Port](#port)
 - [TLSPort](#tlsport)
 - [TLSCertFile](#tlscertfile)
 - [TLSKeyFile](#tlskeyfile)
+- [BindAddressIPv4](#bindaddressipv4)
+- [BindAddressIPv6](#bindaddressipv6)
+
+### Routing & Access Control
 - [Redirect](#redirect)
 - [Rewrite](#rewrite)
-
-### Logging & Security
-- [DisableLogs](#disablelogs)
-- [AccessLogFile](#accesslogfile)
-- [ErrorLogFile](#errorlogfile)
-- [RateLimit](#ratelimit)
-- [Metrics](#metrics)
-- [ClientSecurityMode](#clientsecuritymode)
-- [ClientSecurityIPSalt](#clientsecurityipsalt)
-
-### PHP
-- [EnablePHPCGI](#enablephpcgi)
-- [CGITimeout](#cgitimeout)
-- [WinPHPCGIPath](#winphpcgipath)
-- [EnableFastCGI](#enablefastcgi)
-- [FastCGIAddress](#fastcgiaddress)
-- [FastCGITimeout](#fastcgitimeout)
-
-### Matching & Access Control
-- [EnableLegacyHTTPVersions](#enablelegacyhttpversions)
 - [Match](#match)
+    - [Access](#match--access)
+    - [Header](#match--header)
+    - [ShowDirectoryIndexes](#match--showdirectoryindexes)
     - [FilterIfHeaderMatch](#match--filterifheadermatch)
     - [FilterIfNotHeaderMatch](#match--filterifnotheadermatch)
     - [FilterIfHeaderExist](#match--filterifheaderexist)
     - [FilterIfNotHeaderExist](#match--filterifnotheaderexist)
-    - [Header](#match--header)
-    - [ShowDirectoryIndexes](#match--showdirectoryindexes)
-    - [Access](#match--access)
+
+### PHP & FastCGI
+- [EnableFastCGI](#enablefastcgi)
+- [FastCGIAddress](#fastcgiaddress)
+- [FastCGITimeout](#fastcgitimeout)
+- [EnablePHPCGI](#enablephpcgi)
+- [WinPHPCGIPath](#winphpcgipath)
+- [CGITimeout](#cgitimeout)
 
 ### HTTP Behavior
 - [KeepAlive](#keepalive)
 - [KeepAliveMaxTimeout](#keepalivemaxtimeout)
 - [KeepAliveMaxRequests](#keepalivemaxrequests)
+- [EnableLegacyHTTPVersions](#enablelegacyhttpversions)
 - [EnableCustomStatusDocs](#enablecustomstatusdocs)
+- [MaxRequestBody](#maxrequestbody)
+- [MaxResponseBody](#maxresponsebody)
+- [MaxRequestLineLength](#maxrequestlinelength)
+
+### Logging & Metrics
+- [AccessLogFile](#accesslogfile)
+- [ErrorLogFile](#errorlogfile)
+- [DisableLogs](#disablelogs)
+- [Metrics](#metrics)
+
+### Privacy & Rate Limiting
+- [ClientSecurityMode](#clientsecuritymode)
+- [ClientSecurityIPSalt](#clientsecurityipsalt)
+- [RateLimit](#ratelimit)
 
 ### File & Socket I/O
 - [IndexFiles](#indexfiles)
-- [MaxRequestLineLength](#maxrequestlinelength)
 - [MaxRequestBacklog](#maxrequestbacklog)
 - [RequestBufferSize](#requestbuffersize)
 - [ResponseBufferSize](#responsebuffersize)
-- [MaxRequestBody](#maxrequestbody)
-- [MaxResponseBody](#maxresponsebody)
 
 ### Performance
 - [MinResponseCompressionSize](#minresponsecompressionsize)
@@ -69,7 +73,7 @@ All configuration nodes must be wrapped within a singular `<Mercury>` root node.
 - [MaxFileCacheTotalSize](#maxfilecachetotalsize)
 - [FileCacheRevalidationInterval](#filecacherevalidationinterval)
 
-### Misc.
+### Startup & Console
 - [ShowWelcomeBanner](#showwelcomebanner)
 - [ShowDonationBanner](#showdonationbanner)
 - [ShowPrivilegeDeescalationMessage](#showprivilegedeescalationmessage)

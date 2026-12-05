@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Generate the website configuration reference from CONFIG.md."""
 
+import html
 import re
 from pathlib import Path
 
@@ -43,6 +44,52 @@ def convert_alerts(source):
     return "".join(lines)
 
 
+# Arrange complete setting sections in table-of-contents order
+def reorder_sections(source, toc_source):
+    config = re.search(r"(?m)^# Config[ \t]*$", source)
+    if not config: return source
+
+    lines = source[config.end():].splitlines(keepends=True)
+    preamble = []
+    sections = []
+    suffix = []
+    current = None
+    fence = None
+    for index, line in enumerate(lines):
+        # Ignore headings inside fenced examples
+        marker = re.match(r"^ {0,3}(`{3,}|~{3,})([^\r\n]*)", line)
+        if marker:
+            token, rest = marker.groups()
+            if fence is None:
+                fence = token
+            elif token[0] == fence[0] and len(token) >= len(fence) and not rest.strip():
+                fence = None
+        elif fence is None:
+            if re.match(r"^#{1,2}[ \t]+", line):
+                suffix = lines[index:]
+                break
+            heading = re.match(r"^###[ \t]+(.+?)[ \t]*#*[ \t]*$", line.rstrip("\r\n"))
+            if heading:
+                title = markdown.markdown(heading.group(1), output_format="html5")
+                title = html.unescape(re.sub(r"<[^>]+>", "", title))
+                current = (github_slugify(title, "-"), [])
+                sections.append(current)
+        if current is None:
+            preamble.append(line)
+        else:
+            current[1].append(line)
+
+    # Keep unmatched sections in source order without discarding content
+    ordered = []
+    remaining = list(sections)
+    for anchor in re.findall(r"(?m)^[ \t]*[-*+][ \t]+\[[^\]]+\]\(#([^\s)]+)\)", toc_source):
+        match = next((section for section in remaining if section[0] == anchor), None)
+        if match:
+            ordered.append(match)
+            remaining.remove(match)
+    return source[:config.end()] + "".join(preamble) + "".join("".join(lines) for _, lines in ordered + remaining) + "".join(suffix)
+
+
 # Render configuration content and generate heading navigation
 def render_docs(source, template):
     # Extract grouped navigation from source table of contents
@@ -57,6 +104,7 @@ def render_docs(source, template):
             flags=re.DOTALL,
         )
         source = source[:toc_match.start()] + source[toc_match.end():]
+        source = reorder_sections(source, toc_match.group(1))
     else:
         toc = None
     renderer = markdown.Markdown(

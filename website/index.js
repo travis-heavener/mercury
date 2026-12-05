@@ -49,11 +49,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Bind navigation anchors to switch distro delivery mode
     bindNavAnchors();
 
-    // Bind agent markdown copy buttons
-    const pAgentButtons = document.querySelectorAll("#copy-agent-btn, #hero-copy-agent-btn");
-    for (let i = 0; i < pAgentButtons.length; ++i) {
-        pAgentButtons[i].addEventListener("click", handleAgentCopyClick);
-    }
+    // Bind agent markdown copy button
+    const pAgentButton = document.getElementById("hero-copy-agent-btn");
+    if (pAgentButton) pAgentButton.addEventListener("click", handleAgentCopyClick);
 
     // Handle initial URL hash navigation on load
     handleHashNavigation();
