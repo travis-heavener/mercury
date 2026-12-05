@@ -12,6 +12,7 @@
     max-width: 1440px;
 
     display: flex;
+    justify-content: space-between;
     align-items: center;
     flex-wrap: wrap;
     gap: 0.75rem clamp(1.25rem, 4vw, 3rem);
@@ -23,7 +24,7 @@
 .docs-brand {
     display: flex;
     align-items: center;
-    gap: 0.6rem;
+    gap: 0.75rem;
 
     color: var(--theme-text-primary);
     font-size: 1.15rem;

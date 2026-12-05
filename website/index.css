@@ -180,11 +180,12 @@ a:hover {
 
 /* Nav container bounding box */
 .nav-container {
-    max-width: var(--theme-max-width);
+    max-width: 1440px;
 
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 0.75rem clamp(1.25rem, 4vw, 3rem);
 
     margin: 0 auto;
     padding: 0.85rem 1.5rem;
@@ -228,7 +229,7 @@ a:hover {
 
 .nav-links a {
     color: var(--theme-text-secondary);
-    font-size: 0.9rem;
+    font-size: 1rem;
     font-weight: 600;
 }
 
@@ -1115,6 +1116,7 @@ footer a:hover {
 
     /* Header nav flow */
     .nav-container {
+        justify-content: space-between;
         padding: 0.75rem 1rem;
     }
 
