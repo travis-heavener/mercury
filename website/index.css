@@ -755,7 +755,7 @@ th {
 }
 
 tbody tr {
-    transition: background-color 0.15s ease;
+    transition: background-color 0.075s ease;
 }
 
 tbody tr:hover {

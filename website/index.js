@@ -5,24 +5,6 @@
 const urlPrefix = "https://github.com/travis-heavener/mercury/releases/tag/";
 const downloadPrefix = "https://github.com/travis-heavener/mercury/releases/download/";
 const MAX_DISPLAYED_RELEASES = 5;
-const ANALYTICS_OPT_OUT_KEY = "mercury-analytics-opt-out";
-
-// Load analytics only when browser preference permits it
-let analyticsEnabled = false;
-let analyticsStorageAvailable = true;
-try {
-    analyticsEnabled = localStorage.getItem(ANALYTICS_OPT_OUT_KEY) !== "1";
-} catch {
-    analyticsStorageAvailable = false;
-}
-
-if (analyticsEnabled) {
-    const pAnalytics = document.createElement("script");
-    pAnalytics.src = "/_vercel/insights/script.js";
-    pAnalytics.defer = true;
-    document.head.appendChild(pAnalytics);
-}
-
 // Used to cache agent markdown content
 let cachedAgentText = "";
 let cachedReleases = [];
@@ -30,28 +12,6 @@ let latestPlatform = "windows";
 
 // Initialize DOM bindings on document ready
 document.addEventListener("DOMContentLoaded", () => {
-    // Bind analytics preference control
-    const pAnalyticsStatus = document.getElementById("analytics-status");
-    const pAnalyticsToggle = document.getElementById("analytics-toggle");
-    if (pAnalyticsStatus && pAnalyticsToggle) {
-        if (!analyticsStorageAvailable) {
-            pAnalyticsStatus.textContent = "Analytics is disabled because browser storage is unavailable.";
-        } else {
-            pAnalyticsStatus.textContent = analyticsEnabled ? "Analytics is enabled." : "Analytics is disabled.";
-            pAnalyticsToggle.textContent = analyticsEnabled ? "Disable analytics" : "Enable analytics";
-            pAnalyticsToggle.hidden = false;
-            pAnalyticsToggle.addEventListener("click", () => {
-                try {
-                    if (analyticsEnabled) localStorage.setItem(ANALYTICS_OPT_OUT_KEY, "1");
-                    else localStorage.removeItem(ANALYTICS_OPT_OUT_KEY);
-                    window.location.reload();
-                } catch {
-                    showToast("Unable to save analytics preference");
-                }
-            });
-        }
-    }
-
     // Fetch release catalogue
     fetch("releases.json")
         .then((resp) => resp.json())

@@ -5,12 +5,26 @@ on:
     branches: ["main"]
     paths:
       - "website/**"
+      - "CONFIG.md"
+      - "build_tools/make_docs.py"
+      - "build_tools/docs_template.html"
+      - "build_tools/docs-requirements.txt"
+      - "tests/test_make_docs.py"
+      - "tests/test_docs_navigation.js"
+      - "tests/test_website_analytics.js"
       - ".github/workflows/website-deploy.yml"
       - "vercel.json"
   pull_request:
     branches: ["main"]
     paths:
       - "website/**"
+      - "CONFIG.md"
+      - "build_tools/make_docs.py"
+      - "build_tools/docs_template.html"
+      - "build_tools/docs-requirements.txt"
+      - "tests/test_make_docs.py"
+      - "tests/test_docs_navigation.js"
+      - "tests/test_website_analytics.js"
       - ".github/workflows/website-deploy.yml"
       - "vercel.json"
 
@@ -31,6 +45,15 @@ jobs:
         with:
           token: ${{ steps.app-token.outputs.token || github.token }}
 
+      #################### GENERATE DOCS ####################
+      - name: Generate Configuration Reference
+        run: |
+          python3 -m pip install -r build_tools/docs-requirements.txt
+          python3 -m unittest discover -s tests -p test_make_docs.py
+          node tests/test_docs_navigation.js
+          node tests/test_website_analytics.js
+          python3 build_tools/make_docs.py
+
       #################### MINIFY ####################
       - name: Minify
         run: |
@@ -40,7 +63,7 @@ jobs:
           find ./website -name "*.js" -print0 | xargs -0 -I {} -P 4 terser {} -c -m -o {}
 
           # Minify CSS
-          find ./website -name "*.css" -exec lightningcss --minify {} --output-dir ./website \;
+          find ./website -name "*.css" -exec lightningcss --minify {} --output-file {} \;
 
           # Minify HTML
           html-minifier-terser --input-dir ./website --output-dir ./website --file-ext html --collapse-whitespace --remove-comments --minify-js true --minify-css true --process-scripts "application/ld+json"

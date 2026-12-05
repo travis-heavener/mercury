@@ -6,7 +6,7 @@ All configuration nodes must be wrapped within a singular `<Mercury>` root node.
 
 ## Table of Contents
 
-### General Config
+### General
 - [DocumentRoot](#documentroot)
 - [BindAddressIPv4](#bindaddressipv4)
 - [BindAddressIPv6](#bindaddressipv6)
@@ -34,10 +34,10 @@ All configuration nodes must be wrapped within a singular `<Mercury>` root node.
 - [FastCGIAddress](#fastcgiaddress)
 - [FastCGITimeout](#fastcgitimeout)
 
-### Matching & Conditional Access Control
+### Matching & Access Control
 - [EnableLegacyHTTPVersions](#enablelegacyhttpversions)
 - [Match](#match)
-    - [FilterIfHeaderMatch](#match--filterifheaderexist)
+    - [FilterIfHeaderMatch](#match--filterifheadermatch)
     - [FilterIfNotHeaderMatch](#match--filterifnotheadermatch)
     - [FilterIfHeaderExist](#match--filterifheaderexist)
     - [FilterIfNotHeaderExist](#match--filterifnotheaderexist)

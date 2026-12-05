@@ -266,6 +266,17 @@ CI builds glibc and Windows binaries on Ubuntu 22.04 and builds and tests musl b
 
 See [`agents/WORKFLOWS.md`](agents/WORKFLOWS.md) and [`agents/TESTING.md`](agents/TESTING.md) for complete runbooks.
 
+### Website Documentation
+
+The website's configuration reference is generated from `CONFIG.md`. To rebuild it locally:
+
+```bash
+python3 -m pip install -r build_tools/docs-requirements.txt
+python3 build_tools/make_docs.py
+```
+
+Open `website/docs/index.html` to preview it. The website workflow regenerates the reference before deployment.
+
 ---
 
 ## Privacy Commitment
