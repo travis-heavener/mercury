@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.42.2] - 2026-12-06
+- Fix: update script now is overwritten by version from each release, restoring existing script if the update process fails
+
 ## [0.42.1] - 2026-12-06
 - Changed: OpenSSL bump from v4.1.0 to v4.1.1
 - Changed: LLVM MinGW bump from 20260616 to 20261202
