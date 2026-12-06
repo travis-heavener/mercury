@@ -3,13 +3,14 @@
 > Lightweight, high-performance, configurable HTTP/1.1 server implemented in C++20 for Linux and Windows.
 
 - **Website**: https://mercury.wowtravis.com/
+- **Configuration documentation**: https://mercury.wowtravis.com/docs/
 - **Repository**: https://github.com/travis-heavener/mercury
 - **Releases**: https://github.com/travis-heavener/mercury/releases
 - **Release Metadata**: https://mercury.wowtravis.com/releases.json
 
 ## Quick Overview
-Mercury is a standalone C++20 web server engineered for low memory utilization (~9MB idle on Linux) with sub-millisecond static response times.
-Features: HTTP/1.1 (w/ HTTP/1.0 & 0.9 compatibility), TLS 1.3 (OpenSSL), streaming compression (Brotli, Zstandard, Gzip, Deflate), FastCGI / PHP-FPM & RFC 3875 CGI (PHP), IP access control, regex URL rewriting, and HTTP redirects.
+Mercury is a lightweight C++20 web server for Windows and Linux. Benchmark results and methodology are available at https://github.com/travis-heavener/mercury#performance.
+Features: HTTP/1.1 (with HTTP/1.0 and 0.9 compatibility), TLS 1.3 (OpenSSL), streaming compression (Brotli, Zstandard, Gzip, Deflate), FastCGI / PHP-FPM and RFC 3875 CGI (PHP), Prometheus metrics, IP access control, URL rewriting, and HTTP redirects.
 
 ## Downloading Pre-compiled Releases
 Pre-compiled 64-bit binaries are available on GitHub Releases. ARM64 and musl archives are available starting with v0.42.0. Archive versions use underscores, e.g. `v0_42_0`.
@@ -22,7 +23,7 @@ Pre-compiled 64-bit binaries are available on GitHub Releases. ARM64 and musl ar
 
 Windows archives contain `bin/mercury.exe`; all Linux archives contain `bin/mercury`. CI builds glibc releases on Ubuntu 22.04 (glibc 2.35+) and musl releases on Alpine Linux. Linux releases v0.28.4–v0.29.2 use the prefix `Debian_` instead of `Linux_`.
 
-Compare download digests against SHA-256 hashes in the release notes or `releases.json`. If an x64 installation still has a pre-v0.42.0 updater, follow the README's checksum mismatch recovery instructions to install the matching archive and replace the updater.
+Compare download digests against SHA-256 hashes in the release notes or `releases.json`. An installation may retain a pre-v0.42.0 updater even if its Mercury binary is newer. Follow the README's updater recovery instructions to select the correct archive and replace the old script.
 
 Download URL format:
 `https://github.com/travis-heavener/mercury/releases/download/<TAG>/<FILENAME>`
@@ -54,7 +55,6 @@ Build on native x86_64 or ARM64 Linux using the host's libc and toolchain. `make
 
 ```bash
 git clone https://github.com/travis-heavener/mercury.git && cd mercury
-make clean                 # Clean prior artifacts
 make libs                  # Install dependencies and build static libraries
 make linux                 # Produces bin/mercury (glibc) or bin/mercury-musl (musl)
 make all                   # Builds Linux and Windows when Windows toolchain is available
@@ -62,8 +62,11 @@ make all                   # Builds Linux and Windows when Windows toolchain is 
 
 Windows x64 builds use MinGW-w64. Windows ARM64 builds use LLVM-MinGW; put it on `PATH` before building libraries. On ARM64 and musl hosts, `make all` builds only Linux when the Windows compiler is missing. Use a matching container to build against a different libc, and rebuild libraries after changing architecture or libc.
 
+`make clean` resets local configuration and removes certificates, libraries, and build outputs; back up anything needed before using it.
+
 ## Configuration
 Mercury uses XML configuration files. A default template is provided in `conf/default/mercury.conf`.
 - At runtime, Mercury defaults to loading `conf/mercury.conf` (or a custom path via `-c, --config`).
-- Comprehensive documentation for all configuration directives and accepted values is maintained in `CONFIG.md`.
+- Configuration directives and accepted values are documented at https://mercury.wowtravis.com/docs/ and in `CONFIG.md`.
+- The optional `StartupCheckLatestRelease` setting controls the outbound startup version check. Metrics are disabled when the `Metrics` element is omitted.
 
