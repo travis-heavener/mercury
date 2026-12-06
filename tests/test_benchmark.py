@@ -16,8 +16,8 @@ import unittest
 import xml.etree.ElementTree as ET
 from unittest import mock
 
-from build_tools import benchmark as bench
-from build_tools import update_benchmark_readme as readme
+from build_tools.benchmark import benchmark as bench
+from build_tools.benchmark import update_benchmark_readme as readme
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -69,7 +69,7 @@ class MemorySamplerTests(unittest.TestCase):
         child_proc.memory_full_info.return_value = mock.Mock(pss=1048576, rss=2097152)
         parent_proc.children.return_value = [child_proc]
 
-        with mock.patch("build_tools.benchmark.psutil.Process", return_value=parent_proc):
+        with mock.patch("build_tools.benchmark.benchmark.psutil.Process", return_value=parent_proc):
             total_mb = sampler.sample_now()
             self.assertAlmostEqual(total_mb, 3.0)
 
@@ -562,15 +562,15 @@ class ArgumentAndReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             report = directory / "linux.md"
-            report.write_text(markdown)
+            report.write_text(markdown, encoding="utf-8")
             target = directory / "README.md"
-            target.write_text((REPO_ROOT / "README.md").read_text())
-            original = target.read_text()
+            target.write_text((REPO_ROOT / "README.md").read_text(encoding="utf-8"), encoding="utf-8")
+            original = target.read_text(encoding="utf-8")
             with mock.patch("sys.stdout", new_callable=io.StringIO):
                 self.assertTrue(readme.update_readme(str(target), str(report)))
-                first = target.read_text()
+                first = target.read_text(encoding="utf-8")
                 self.assertTrue(readme.update_readme(str(target), str(report)))
-            self.assertEqual(first, target.read_text())
+            self.assertEqual(first, target.read_text(encoding="utf-8"))
             self.assertIn("Skipped missing servers: apache", first)
             self.assertEqual(first.count("*Baseline averages"), 1)
             self.assertIn("#### Windows (x64)", first)
@@ -591,6 +591,55 @@ class ArgumentAndReportTests(unittest.TestCase):
         results.summaries["apache"] = bench.ServerSummary("apache", "v2.4.58", 2, rps=50)
         md_apache = bench.OutputFormatter.to_markdown(results)
         self.assertIn("Comparison (vs. Apache)", md_apache)
+
+    def test_website_summary_uses_updated_tables_and_handles_regressions(self):
+        linux = """#### Linux (x86_64, glibc)
+
+| Metric | Mercury (v1.2.3) | Nginx (1.2) | Comparison (vs. Nginx) |
+|---|---|---|---|
+| **Req / Second (64 KB)** | **80 rps** | 100 rps | Mercury is 20% slower |
+| **Avg. Load Memory** | **4.0 MB** | 5.0 MB | **Mercury is 20% lighter** |
+"""
+        windows = """#### Windows (x64)
+
+| Metric | Mercury (v1.2.3) | Apache (2.4) | Comparison (vs. Apache) |
+|---|---|---|---|
+| **Avg. Load Memory** | **12.0 MB** | 10.0 MB | Mercury is 20% heavier |
+| **Req / Second (64 KB)** | **50 rps** | 40 rps | **Mercury is 25% faster** |
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "linux.md").write_text(linux, encoding="utf-8")
+            (root / "windows.md").write_text(windows, encoding="utf-8")
+            target = root / "README.md"
+            target.write_text((REPO_ROOT / "README.md").read_text(encoding="utf-8"), encoding="utf-8")
+            website = root / "index.html"
+            website.write_text("before<!-- benchmark-summary:start --><p>old</p><!-- benchmark-summary:end -->after", encoding="utf-8")
+            with mock.patch("sys.stdout", new_callable=io.StringIO):
+                self.assertTrue(readme.update_readme(str(target), str(root / "linux.md"),
+                                                     str(root / "windows.md"), website_path=str(website)))
+                first = website.read_text(encoding="utf-8")
+                self.assertTrue(readme.update_readme(str(target), str(root / "linux.md"),
+                                                     str(root / "windows.md"), website_path=str(website)))
+            self.assertEqual(first, website.read_text(encoding="utf-8"))
+            self.assertIn("Linux x86_64 · glibc", first)
+            self.assertIn("Throughput · 64 KB", first)
+            self.assertIn("80 rps", first)
+            self.assertIn("width:80.00%", first)
+            self.assertIn("12.0 MB", first)
+            self.assertIn("4.0 MB", first)
+            self.assertIn("50 rps", first)
+            self.assertIn("Lower is better", first)
+            self.assertTrue(first.startswith("before") and first.endswith("after"))
+
+        single = linux.replace(" | Nginx (1.2) | Comparison (vs. Nginx)", "").replace(" | 100 rps | Mercury is 20% slower", "")
+        chart = readme.website_chart(single, "throughput", "Linux")
+        self.assertIn("80 rps", chart)
+        self.assertNotIn("Nginx", chart)
+        self.assertIn("See our latest benchmark results.",
+                      readme.update_website_content("<!-- benchmark-summary:start -->x<!-- benchmark-summary:end -->", "", ""))
+        with self.assertRaises(ValueError):
+            readme.update_website_content("no markers", linux, windows)
 
 
 if __name__ == "__main__":

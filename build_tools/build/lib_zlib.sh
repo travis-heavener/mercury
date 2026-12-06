@@ -3,7 +3,7 @@
 set -e
 
 # CD into project directory
-cd "$(dirname "$0")/../"
+cd "$(dirname "$0")/../../"
 
 mkdir -p libs
 
@@ -13,7 +13,7 @@ LIB_PATH=$(pwd)
 
 linux_libc=$(bash "$TOOLS_PATH/linux_libc")
 install_dir="zlib/linux-$linux_libc"
-exec 201<"$TOOLS_PATH/../lib_zlib.sh"
+exec 201<"$TOOLS_PATH/../build/lib_zlib.sh"
 flock -x 201
 if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "zlib/windows" ) ]] && [ -t 0 ]; then
     read -r -p "This operation will overwrite an existing build of zlib. Continue? [y/N] " res
@@ -30,7 +30,7 @@ if [[ "$LINUX_ONLY" != 1 ]]; then
 fi
 
 # Fetch version
-version=$( cat ../build_tools/dependencies.txt | grep -Po "(?<=^ZLIB=)(.*)$" )
+version=$( cat ../build_tools/build/dependencies.txt | grep -Po "(?<=^ZLIB=)(.*)$" )
 
 # Clean existing
 $TOOLS_PATH/safe_rm "zlib-$version"

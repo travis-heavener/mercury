@@ -19,5 +19,5 @@ runs:
           php/ext/php_opcache.dll
           php/php.ini
           php/mercury-cgi.ini
-          build_tools/dependencies.txt
+          build_tools/build/dependencies.txt
           libs/artifacts.lock

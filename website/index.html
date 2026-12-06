@@ -27,9 +27,10 @@
         <!-- Favicon and styles -->
         <link rel="icon" href="favicon.jpg">
         <link rel="stylesheet" href="index.css">
-
+        <script defer src="analytics.js"></script>
     </head>
     <body>
+        <a class="skip-link" href="#main-content">Skip to content</a>
         <!-- ========================================================================== -->
         <!-- Site Navigation Bar                                                        -->
         <!-- ========================================================================== -->
@@ -41,18 +42,7 @@
                 </a>
                 <nav class="nav-links">
                     <a href="#latest">Latest</a>
-                    <a href="#windows">Windows</a>
-                    <a href="#linux">Linux</a>
-                    <a href="#build">Build</a>
-                    <button id="copy-agent-btn" class="nav-agent-btn" type="button" title="Copy Markdown summary for AI agents">
-                        <svg class="agent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                            <polyline points="14 2 14 8 20 8"/>
-                            <line x1="16" y1="13" x2="8" y2="13"/>
-                            <line x1="16" y1="17" x2="8" y2="17"/>
-                        </svg>
-                        <span>Copy for Agents</span>
-                    </button>
+                    <a href="docs/">Docs</a>
                     <a class="nav-gh-link" href="https://github.com/travis-heavener/mercury" target="_blank" rel="noopener">GitHub</a>
                 </nav>
             </div>
@@ -61,7 +51,7 @@
         <!-- ========================================================================== -->
         <!-- Main Content Area                                                          -->
         <!-- ========================================================================== -->
-        <main>
+        <main id="main-content" tabindex="-1">
             <!-- Hero banner section -->
             <section class="hero-section">
                 <div class="hero-badge">
@@ -70,12 +60,13 @@
                 </div>
                 <h1 class="hero-title">Mercury</h1>
                 <h2 id="mercury-desc" class="hero-subtitle">
-                    A lightweight, high-performance, configurable HTTP/1.1 server designed in C++, available for Windows and Linux.
+                    A fast, lightweight HTTP server for Windows and Linux.
+                    Native x64 and ARM64 builds, modern TLS, and straightforward configuration.
                 </h2>
 
                 <div class="hero-actions">
-                    <a class="repo-sublink" href="https://github.com/travis-heavener/mercury" target="_blank" rel="noopener">Explore on GitHub &rarr;</a>
-                    <span class="hero-action-sep">&bull;</span>
+                    <a class="hero-primary" href="#latest">Download Mercury <span aria-hidden="true">&rarr;</span></a>
+                    <a class="hero-secondary" href="docs/">Read the docs <span aria-hidden="true">&rarr;</span></a>
                     <button id="hero-copy-agent-btn" class="hero-agent-btn" type="button" title="Copy Markdown summary for AI agents">
                         <svg class="agent-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -83,19 +74,86 @@
                             <line x1="16" y1="13" x2="8" y2="13"/>
                             <line x1="16" y1="17" x2="8" y2="17"/>
                         </svg>
-                        <span>Copy Markdown for Agents</span>
+                        <span>Copy as Markdown</span>
                     </button>
                 </div>
 
-                <!-- Feature tags -->
-                <div class="feature-chips">
-                    <span class="chip">HTTP/1.1 &amp; 1.0</span>
-                    <span class="chip">TLS 1.3</span>
-                    <span class="chip">Brotli &amp; Zstandard</span>
-                    <span class="chip">FastCGI &amp; PHP-FPM</span>
-                    <span class="chip">Access Control</span>
-                    <span class="chip">URL Rewriting</span>
+                <p class="hero-platforms">Windows &amp; Linux <span aria-hidden="true">&middot;</span> x64 &amp; ARM64 <span aria-hidden="true">&middot;</span> glibc &amp; musl</p>
+            </section>
+
+            <!-- Feature grid and benchmark context -->
+            <section class="features-section" aria-labelledby="features-title">
+                <div class="features-heading">
+                    <p class="section-eyebrow">BUILT TO DO MORE WITH LESS</p>
+                    <h2 id="features-title">Why Mercury?</h2>
+                    <p>Everything you need to serve with confidence.</p>
                 </div>
+                <div class="benchmark-card">
+                    <div class="benchmark-heading"><h3>Performance at a glance</h3><a href="https://github.com/travis-heavener/mercury#performance">Full results &amp; methodology &rarr;</a></div>
+                    <div class="benchmark-grid"><!-- benchmark-summary:start --><details class="benchmark-platform" open><summary>Linux x86_64 · glibc</summary><div class="benchmark-metrics"><section class="benchmark-group"><h3>Throughput · 1 KB</h3><p>Higher is better</p><div class="benchmark-row"><span>Mercury <small>v0.42.2</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill is-mercury" style="width:77.23%"></span></div><strong>118,205 rps</strong></div><div class="benchmark-row"><span>Apache <small>2.4.58</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:34.26%"></span></div><strong>52,429 rps</strong></div><div class="benchmark-row"><span>Nginx <small>1.24.0</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:100.00%"></span></div><strong>153,053 rps</strong></div></section><section class="benchmark-group"><h3>Load memory</h3><p>Lower is better</p><div class="benchmark-row"><span>Mercury <small>v0.42.2</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill is-mercury" style="width:96.15%"></span></div><strong>5.0 MB</strong></div><div class="benchmark-row"><span>Apache <small>2.4.58</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:100.00%"></span></div><strong>5.2 MB</strong></div><div class="benchmark-row"><span>Nginx <small>1.24.0</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:92.31%"></span></div><strong>4.8 MB</strong></div></section></div></details><details class="benchmark-platform" open><summary>Windows x64</summary><div class="benchmark-metrics"><section class="benchmark-group"><h3>Throughput · 1 KB</h3><p>Higher is better</p><div class="benchmark-row"><span>Mercury <small>v0.42.2</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill is-mercury" style="width:100.00%"></span></div><strong>11,396 rps</strong></div><div class="benchmark-row"><span>Apache <small>2.4.55</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:42.78%"></span></div><strong>4,875 rps</strong></div><div class="benchmark-row"><span>Nginx <small>1.31.10</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:99.84%"></span></div><strong>11,378 rps</strong></div></section><section class="benchmark-group"><h3>Load memory</h3><p>Lower is better</p><div class="benchmark-row"><span>Mercury <small>v0.42.2</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill is-mercury" style="width:35.77%"></span></div><strong>9.3 MB</strong></div><div class="benchmark-row"><span>Apache <small>2.4.55</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:87.69%"></span></div><strong>22.8 MB</strong></div><div class="benchmark-row"><span>Nginx <small>1.31.10</small></span><div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill " style="width:100.00%"></span></div><strong>26.0 MB</strong></div></section></div></details><!-- benchmark-summary:end --></div>
+                    <p class="benchmark-note">Linux x86_64 glibc and Windows x64, measured over loopback. Results depend on workload and host.</p>
+                </div>
+                <div class="feature-grid">
+                    <article class="feature-card">
+                        <span class="feature-label">NATIVE BUILDS</span>
+                        <h3>Native Windows ARM64</h3>
+                        <p>Our native Windows ARM64 build joins x64 and Linux releases for both architectures.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-label">ENCRYPTION</span>
+                        <h3>Modern TLS, built in</h3>
+                        <p>Serve HTTPS with OpenSSL-powered TLS 1.3 and your own certificate and key.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-label">COMPRESSION</span>
+                        <h3>Built-in streaming compression</h3>
+                        <p>Compress responses as they stream with built-in Brotli, Zstandard, gzip, and deflate.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-label">DYNAMIC CONTENT</span>
+                        <h3>PHP with FastCGI</h3>
+                        <p>Run FastCGI with managed PHP-FPM or persistent Windows php-cgi, plus legacy CGI.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-label">OPERATIONS</span>
+                        <h3>Metrics, CLI &amp; updates</h3>
+                        <p>Inspect live status, expose Prometheus metrics, and update configs with rollback support.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-label">CONFIGURATION</span>
+                        <h3>Flexible XML configuration</h3>
+                        <p>Set routes, redirects, access rules, and headers in XML, with defaults for omitted settings.</p>
+                    </article>
+                    <article class="feature-card">
+                        <span class="feature-label">PRIVACY</span>
+                        <h3>Privacy by design</h3>
+                        <p>No server telemetry. Mask or hash logged IPs, with options that respect DNT and Global Privacy Control.</p>
+                    </article>
+                </div>
+            </section>
+
+            <!-- Quickstart commands for extracted release archives -->
+            <section class="quickstart" aria-labelledby="quickstart-title">
+                <div class="quickstart-intro">
+                    <h2 id="quickstart-title">Quickstart</h2>
+                    <p>Download and extract a release, then run from its directory.</p>
+                    <a href="docs/">Configure Mercury &rarr;</a>
+                </div>
+                <fieldset class="quickstart-terminal">
+                    <legend class="visually-hidden">Choose your platform</legend>
+                    <input type="radio" name="quickstart-platform" id="quickstart-linux" checked>
+                    <label for="quickstart-linux">Linux</label>
+                    <input type="radio" name="quickstart-platform" id="quickstart-windows">
+                    <label for="quickstart-windows">Windows</label>
+                    <div class="quickstart-command quickstart-linux-command">
+                        <pre><code>./bin/mercury</code></pre>
+                        <button class="quickstart-copy hash-copy" type="button" aria-label="Copy Linux command" title="Copy command" hidden>⧉</button>
+                    </div>
+                    <div class="quickstart-command quickstart-windows-command">
+                        <pre><code>bin\mercury.exe</code></pre>
+                        <button class="quickstart-copy hash-copy" type="button" aria-label="Copy Windows command" title="Copy command" hidden>⧉</button>
+                    </div>
+                </fieldset>
             </section>
 
             <!-- Latest release download card -->
@@ -120,6 +178,7 @@
                         <span>Linux</span>
                     </button>
                 </div>
+                <p id="download-status" class="visually-hidden" role="status" aria-live="polite"></p>
                 <table class="latest-download-table" aria-label="Latest release downloads">
                     <thead><tr><th>Build</th><th>SHA-256</th><th>Download</th></tr></thead>
                     <tbody id="latest-downloads"><tr><td colspan="3">Loading releases&hellip;</td></tr></tbody>
@@ -230,7 +289,7 @@
                             <li>Clone the <a href="https://github.com/travis-heavener/mercury" target="_blank" rel="noopener">official Mercury repository</a>.</li>
                             <li>Install required packages via <code>make lib_deps</code>.</li>
                             <li>Run <code>make clean</code>.</li>
-                            <li>Build dependencies via <code>make libs -j</code> or <code>make libs -j LINUX_ONLY=1</code> (to omit Windows libraries).</li>
+                            <li>Build dependencies via <code>make libs</code> or <code>make libs LINUX_ONLY=1</code> (to omit Windows libraries).</li>
                             <li>Run <code>make linux</code>.</li>
                             <li>Mercury can now be run from <code>bin/mercury</code>.</li>
                             <li>(Optional) Run <code>python3 tests/run.py</code> to verify your build is passing.</li>
@@ -254,6 +313,8 @@
             <div class="footer-inner">
                 <p>Travis Heavener &copy; 2025&ndash;<span id="current-year">2026</span></p>
                 <div class="footer-nav">
+                    <a href="docs/">Documentation</a>
+                    <span class="footer-sep">&bull;</span>
                     <a href="https://github.com/travis-heavener/mercury" target="_blank" rel="noopener">GitHub Repository</a>
                     <span class="footer-sep">&bull;</span>
                     <a href="https://github.com/travis-heavener/mercury/releases" target="_blank" rel="noopener">Releases</a>

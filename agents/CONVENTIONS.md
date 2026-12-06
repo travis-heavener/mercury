@@ -85,6 +85,11 @@
     * When using preprocessor macros to eliminate repetitive switch/dispatch boilerplate, define them locally and `#undef` them immediately after the block.
 
 * **Stylesheet (CSS) and Markup (HTML) Conventions**
+  * **Accessibility and Website Maintenance**
+    * Use semantic links, buttons, navigation, and disclosure controls; maintain keyboard access and meaningful accessible names.
+    * Respect `prefers-reduced-motion` for animated transitions and scroll effects; retain readable content when animation or JavaScript is unavailable.
+    * Keep shared analytics and preference controls consistent across landing and generated docs pages. Update the docs template rather than hand-editing generated HTML.
+    * Preserve benchmark chart markers and CSS/JavaScript hooks in the landing page so the benchmark updater can regenerate it.
   * **CSS Property Clustering**
     * Group declarations within CSS rules into logical clusters separated by a single blank line:
       1. Box sizing and dimensions (`width`, `height`, `min-*`, `max-*`).

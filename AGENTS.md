@@ -27,16 +27,18 @@ Mercury is a high-performance HTTP server in C++20 for Linux and Windows. It sup
 
 | Task | Command | Notes |
 |---|---|---|
-| **Build Linux** | `make linux` | Produces `bin/mercury` |
-| **Build Windows** | `make windows` | Cross-compiles `bin/mercury.exe` (MinGW-w64) |
-| **Build All** | `make all` | Builds Linux and Windows binaries |
-| **Debug Build** | `DEBUG=1 make -j -B` | Enables `-g -O0` symbols |
+| **Build Linux** | `make linux` | Produces `bin/mercury` (glibc) or `bin/mercury-musl` (musl) |
+| **Build Windows** | `make windows` | Cross-compiles `bin/mercury.exe` with MinGW-w64 (x64) or LLVM-MinGW (ARM64) |
+| **Build All** | `make all` | Builds native Linux and Windows when a compatible Windows toolchain is available |
+| **Debug Build** | `DEBUG=1 make -B` | Enables `-g -O0` symbols |
 | **Run Server** | `./bin/mercury [-c conf-file]` | Defaults to `conf/mercury.conf` |
-| **Create TLS Certs** | `make cert` | Generates self-signed test keypair in `conf/ssl/` |
+| **Create TLS Certs** | `make cert` | Overwrites protected `conf/ssl/` files; do not run without authorization |
 | **Run Test Suite** | `python3 tests/run.py` | Full test suite and wire regressions |
-| **Run Benchmarks** | `python3 build_tools/benchmark.py` | Benchmarks vs. Apache & Nginx |
+| **Run Benchmarks** | `python3 build_tools/benchmark/benchmark.py` | Benchmarks vs. Apache & Nginx |
+| **Generate Website Docs** | `python3 build_tools/docs/make_docs.py` | Requires `build_tools/docs/docs-requirements.txt`; overwrites generated `website/docs/index.html` |
+| **Check Website** | `python3 -m unittest discover -s tests -p test_make_docs.py && node tests/test_docs_navigation.js && node tests/test_website_analytics.js` | Docs generator dependencies required |
 | **Multi-Distro Tests** | `make docker_tests` | Runs container tests across distros |
-| **Clean Build** | `make clean` | Removes build outputs, objects, and logs |
+| **Clean Build** | `make clean` | Destructive: resets local configs and removes libraries, certificates, and outputs; requires authorization |
 
 ---
 
@@ -57,14 +59,15 @@ Mercury/
 │   ├── http/                 # Protocol engine, parser, response, TLS, streams
 │   │   ├── cgi/              # RFC 3875 legacy CGI execution engine
 │   │   ├── fastcgi/          # FastCGI client and PHP-FPM process manager
-│   │   ├── telemetry/        # Version check, release telemetry, metrics
+│   │   ├── telemetry/        # Local metrics and optional startup update check
 │   │   └── version/          # HTTP/1.1, 1.0, and 0.9 protocol handlers
 │   ├── io/                   # File abstraction, path normalization, file cache
 │   ├── logs/                 # Thread-safe access/error logger, IP anonymization
 │   └── util/                 # ThreadPool, rate limiter, string tools, CLI parser
 ├── conf/                     # Default and runtime configuration files
 ├── tests/                    # Test runner, JSON cases, fixtures, regressions
-├── build_tools/              # Dependency installers, benchmarks, release tools
+├── build_tools/              # build/, ci/, benchmark/, docs/, release/, shared tools/
+├── website/                  # Landing page, assets, analytics, generated docs
 ├── libs/                     # Static third-party libraries (OpenSSL, Brotli, Zstd, etc.)
 └── Makefile                  # Primary build automation file
 ```
@@ -92,10 +95,15 @@ Adhere strictly to [`agents/CONVENTIONS.md`](agents/CONVENTIONS.md):
 ### 4. Binary Data & Protocol Safety
 - Never assume incoming HTTP bodies or CGI payloads are null-terminated ASCII. Preserve raw byte arrays containing `\0`.
 - Retain surplus pipelined bytes in connection buffers across keep-alive requests.
-- Limit header lines to 64 KiB (return 431 on overflow); return 400 on malformed or duplicate framing headers (`Content-Length`, `Transfer-Encoding`).
+- Limit the request line and header section to 64 KiB (return 431 on overflow); return 400 on malformed or duplicate framing headers (`Content-Length`, `Transfer-Encoding`).
 
 ### 5. Version Synchronization
 - Keep `version.txt` (`Mercury vX.Y.Z`) and `CHANGELOG.md` (`## [X.Y.Z] - YYYY-MM-DD`) strictly in sync.
+
+### 6. Website & Generated Content
+- Edit `CONFIG.md` and `build_tools/docs/docs_template.html` as sources for the generated configuration reference; preserve its anchors and grouped table of contents.
+- The benchmark workflow regenerates the marked chart in `website/index.html` from Linux x86_64 glibc and Windows x64 reports. Preserve the markers and chart classes when editing the page.
+- Keep website navigation, analytics preference controls, keyboard access, and reduced-motion behavior consistent across landing and documentation pages.
 
 ---
 

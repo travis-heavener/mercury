@@ -99,7 +99,7 @@ jobs:
 
       # Run release builder
       - name: Make Release
-        run: bash ./build_tools/release.sh --ci-artifacts
+        run: bash ./build_tools/release/release.sh --ci-artifacts
 
       # Read version from version.txt
       - name: Extract Version

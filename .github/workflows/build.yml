@@ -40,7 +40,7 @@ jobs:
       # Make executables
       - name: Make Executable Shell Scripts
         run: |
-          sudo chmod +x ./build_tools/*.sh
+          sudo chmod +x ./build_tools/build/*.sh ./build_tools/ci/*.sh ./build_tools/release/*.sh
           sudo chmod +x ./build_tools/tools/*
 
       # Mark artifacts for caching
@@ -51,10 +51,10 @@ jobs:
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
               hashFiles(
-                'build_tools/lib_*.sh',
-                'build_tools/validate_libs.sh',
+                'build_tools/build/lib_*.sh',
+                'build_tools/build/validate_libs.sh',
                 'build_tools/tools/*',
-                'build_tools/dependencies.txt',
+                'build_tools/build/dependencies.txt',
                 'Makefile'
               )
             }}
@@ -68,7 +68,7 @@ jobs:
 
       # Install deps & build static binaries
       - name: Install Workflow Dependencies
-        run: sudo ./build_tools/install_workflow_deps.sh --verbose
+        run: sudo ./build_tools/ci/install_workflow_deps.sh --verbose
 
       - name: Build Libs
         run: |
@@ -125,7 +125,7 @@ jobs:
       # Make executables
       - name: Make Executable Shell Scripts
         run: |
-          sudo chmod +x ./build_tools/*.sh
+          sudo chmod +x ./build_tools/build/*.sh ./build_tools/ci/*.sh ./build_tools/release/*.sh
           sudo chmod +x ./build_tools/tools/*
 
       # Mark artifacts for caching
@@ -136,11 +136,11 @@ jobs:
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-glibc-artifacts-${{
               hashFiles(
-                'build_tools/lib_*.sh',
-                'build_tools/validate_libs.sh',
+                'build_tools/build/lib_*.sh',
+                'build_tools/build/validate_libs.sh',
                 'build_tools/tools/*',
-                'build_tools/dependencies.txt',
-                'build_tools/install_llvm_mingw.sh',
+                'build_tools/build/dependencies.txt',
+                'build_tools/build/install_llvm_mingw.sh',
                 'Makefile'
               )
             }}
@@ -154,12 +154,12 @@ jobs:
 
       - name: Install Windows ARM64 Toolchain
         run: |
-          bash build_tools/install_llvm_mingw.sh "$RUNNER_TEMP/llvm-mingw"
+          bash build_tools/build/install_llvm_mingw.sh "$RUNNER_TEMP/llvm-mingw"
           echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
 
       - name: Build Libs
         run: |
-          if ! ./build_tools/validate_libs.sh --q --windows; then
+          if ! ./build_tools/build/validate_libs.sh --q --windows; then
             make -j$(nproc) libs_no_deps
           fi
 
@@ -211,10 +211,10 @@ jobs:
           key: >-
             ${{ runner.os }}-${{ runner.arch }}-musl-alpine-${{ env.ALPINE_VERSION }}-artifacts-${{
               hashFiles(
-                'build_tools/lib_*.sh',
-                'build_tools/validate_libs.sh',
+                'build_tools/build/lib_*.sh',
+                'build_tools/build/validate_libs.sh',
                 'build_tools/tools/*',
-                'build_tools/dependencies.txt',
+                'build_tools/build/dependencies.txt',
                 'Makefile'
               )
             }}
@@ -235,7 +235,7 @@ jobs:
 
               exec su-exec "$BUILD_USER" bash -euo pipefail -s
             ' <<'BUILD_SCRIPT'
-          if ! ./build_tools/validate_libs.sh --q; then
+          if ! ./build_tools/build/validate_libs.sh --q; then
             make -j"$(nproc)" libs_no_deps
           fi
           make -j"$(nproc)" DEBUG="$BUILD_DEBUG" linux

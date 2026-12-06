@@ -1,0 +1,943 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta name="description" content="Mercury HTTP server configuration reference.">
+        <title>Mercury - Documentation</title>
+        <link rel="icon" href="../favicon.jpg">
+        <link rel="stylesheet" href="../index.css">
+        <link rel="stylesheet" href="index.css">
+        <script defer src="../analytics.js"></script>
+        <script defer src="index.js"></script>
+    </head>
+    <body class="docs-page">
+        <a class="skip-link" href="#main-content">Skip to content</a>
+        <!-- Keep documentation navigation available without JavaScript -->
+        <header class="docs-header">
+            <div class="docs-header-inner">
+                <a class="docs-brand" href="../"><img src="../favicon.jpg" alt="" width="28" height="28"> Mercury</a>
+                <nav class="nav-links docs-header-nav" aria-label="Main navigation">
+                    <a href="../">Downloads</a>
+                    <a class="nav-gh-link" href="https://github.com/travis-heavener/mercury">GitHub</a>
+                </nav>
+                <!-- Keep mobile navigation usable without JavaScript -->
+                <details class="docs-mobile-menu">
+                    <summary aria-label="Navigation menu">
+                        <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                            <path d="M4 6h16M4 12h16M4 18h16"/>
+                        </svg>
+                    </summary>
+                    <div class="docs-mobile-panel">
+                        <nav class="docs-mobile-links" aria-label="Main navigation">
+                            <a href="../">Downloads</a>
+                            <a href="https://github.com/travis-heavener/mercury">GitHub</a>
+                        </nav>
+                        <p class="docs-mobile-title">On this page</p>
+                        <nav aria-label="Configuration sections"><details class="docs-group" open><summary>Server &amp; TLS</summary>
+<ul>
+<li><a href="#documentroot">DocumentRoot</a></li>
+<li><a href="#port">Port</a></li>
+<li><a href="#tlsport">TLSPort</a></li>
+<li><a href="#tlscertfile">TLSCertFile</a></li>
+<li><a href="#tlskeyfile">TLSKeyFile</a></li>
+<li><a href="#bindaddressipv4">BindAddressIPv4</a></li>
+<li><a href="#bindaddressipv6">BindAddressIPv6</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Routing &amp; Access Control</summary>
+<ul>
+<li><a href="#redirect">Redirect</a></li>
+<li><a href="#rewrite">Rewrite</a></li>
+<li><a href="#match">Match</a><ul>
+<li><a href="#match--access">Access</a></li>
+<li><a href="#match--header">Header</a></li>
+<li><a href="#match--showdirectoryindexes">ShowDirectoryIndexes</a></li>
+<li><a href="#match--filterifheadermatch">FilterIfHeaderMatch</a></li>
+<li><a href="#match--filterifnotheadermatch">FilterIfNotHeaderMatch</a></li>
+<li><a href="#match--filterifheaderexist">FilterIfHeaderExist</a></li>
+<li><a href="#match--filterifnotheaderexist">FilterIfNotHeaderExist</a></li>
+</ul>
+</li>
+</ul>
+</details><details class="docs-group" open><summary>PHP &amp; FastCGI</summary>
+<ul>
+<li><a href="#enablefastcgi">EnableFastCGI</a></li>
+<li><a href="#fastcgiaddress">FastCGIAddress</a></li>
+<li><a href="#fastcgitimeout">FastCGITimeout</a></li>
+<li><a href="#enablephpcgi">EnablePHPCGI</a></li>
+<li><a href="#winphpcgipath">WinPHPCGIPath</a></li>
+<li><a href="#cgitimeout">CGITimeout</a></li>
+</ul>
+</details><details class="docs-group" open><summary>HTTP Behavior</summary>
+<ul>
+<li><a href="#keepalive">KeepAlive</a></li>
+<li><a href="#keepalivemaxtimeout">KeepAliveMaxTimeout</a></li>
+<li><a href="#keepalivemaxrequests">KeepAliveMaxRequests</a></li>
+<li><a href="#enablelegacyhttpversions">EnableLegacyHTTPVersions</a></li>
+<li><a href="#enablecustomstatusdocs">EnableCustomStatusDocs</a></li>
+<li><a href="#maxrequestbody">MaxRequestBody</a></li>
+<li><a href="#maxresponsebody">MaxResponseBody</a></li>
+<li><a href="#maxrequestlinelength">MaxRequestLineLength</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Logging &amp; Metrics</summary>
+<ul>
+<li><a href="#accesslogfile">AccessLogFile</a></li>
+<li><a href="#errorlogfile">ErrorLogFile</a></li>
+<li><a href="#disablelogs">DisableLogs</a></li>
+<li><a href="#metrics">Metrics</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Privacy &amp; Rate Limiting</summary>
+<ul>
+<li><a href="#clientsecuritymode">ClientSecurityMode</a></li>
+<li><a href="#clientsecurityipsalt">ClientSecurityIPSalt</a></li>
+<li><a href="#ratelimit">RateLimit</a></li>
+</ul>
+</details><details class="docs-group" open><summary>File &amp; Socket I/O</summary>
+<ul>
+<li><a href="#indexfiles">IndexFiles</a></li>
+<li><a href="#maxrequestbacklog">MaxRequestBacklog</a></li>
+<li><a href="#requestbuffersize">RequestBufferSize</a></li>
+<li><a href="#responsebuffersize">ResponseBufferSize</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Performance</summary>
+<ul>
+<li><a href="#minresponsecompressionsize">MinResponseCompressionSize</a></li>
+<li><a href="#idlethreadsperchild">IdleThreadsPerChild</a></li>
+<li><a href="#maxthreadsperchild">MaxThreadsPerChild</a></li>
+<li><a href="#maxfilecacheentries">MaxFileCacheEntries</a></li>
+<li><a href="#maxcacheablefilesize">MaxCacheableFileSize</a></li>
+<li><a href="#maxfilecachetotalsize">MaxFileCacheTotalSize</a></li>
+<li><a href="#filecacherevalidationinterval">FileCacheRevalidationInterval</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Startup &amp; Console</summary>
+<ul>
+<li><a href="#showwelcomebanner">ShowWelcomeBanner</a></li>
+<li><a href="#showdonationbanner">ShowDonationBanner</a></li>
+<li><a href="#showprivilegedeescalationmessage">ShowPrivilegeDeescalationMessage</a></li>
+<li><a href="#startupchecklatestrelease">StartupCheckLatestRelease</a></li>
+</ul></details></nav>
+                    </div>
+                </details>
+            </div>
+        </header>
+        <div class="docs-layout">
+            <!-- Generate sidebar from configuration table of contents -->
+            <aside class="docs-sidebar">
+                <details open>
+                    <summary>On this page</summary>
+                    <nav aria-label="Configuration sections"><details class="docs-group" open><summary>Server &amp; TLS</summary>
+<ul>
+<li><a href="#documentroot">DocumentRoot</a></li>
+<li><a href="#port">Port</a></li>
+<li><a href="#tlsport">TLSPort</a></li>
+<li><a href="#tlscertfile">TLSCertFile</a></li>
+<li><a href="#tlskeyfile">TLSKeyFile</a></li>
+<li><a href="#bindaddressipv4">BindAddressIPv4</a></li>
+<li><a href="#bindaddressipv6">BindAddressIPv6</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Routing &amp; Access Control</summary>
+<ul>
+<li><a href="#redirect">Redirect</a></li>
+<li><a href="#rewrite">Rewrite</a></li>
+<li><a href="#match">Match</a><ul>
+<li><a href="#match--access">Access</a></li>
+<li><a href="#match--header">Header</a></li>
+<li><a href="#match--showdirectoryindexes">ShowDirectoryIndexes</a></li>
+<li><a href="#match--filterifheadermatch">FilterIfHeaderMatch</a></li>
+<li><a href="#match--filterifnotheadermatch">FilterIfNotHeaderMatch</a></li>
+<li><a href="#match--filterifheaderexist">FilterIfHeaderExist</a></li>
+<li><a href="#match--filterifnotheaderexist">FilterIfNotHeaderExist</a></li>
+</ul>
+</li>
+</ul>
+</details><details class="docs-group" open><summary>PHP &amp; FastCGI</summary>
+<ul>
+<li><a href="#enablefastcgi">EnableFastCGI</a></li>
+<li><a href="#fastcgiaddress">FastCGIAddress</a></li>
+<li><a href="#fastcgitimeout">FastCGITimeout</a></li>
+<li><a href="#enablephpcgi">EnablePHPCGI</a></li>
+<li><a href="#winphpcgipath">WinPHPCGIPath</a></li>
+<li><a href="#cgitimeout">CGITimeout</a></li>
+</ul>
+</details><details class="docs-group" open><summary>HTTP Behavior</summary>
+<ul>
+<li><a href="#keepalive">KeepAlive</a></li>
+<li><a href="#keepalivemaxtimeout">KeepAliveMaxTimeout</a></li>
+<li><a href="#keepalivemaxrequests">KeepAliveMaxRequests</a></li>
+<li><a href="#enablelegacyhttpversions">EnableLegacyHTTPVersions</a></li>
+<li><a href="#enablecustomstatusdocs">EnableCustomStatusDocs</a></li>
+<li><a href="#maxrequestbody">MaxRequestBody</a></li>
+<li><a href="#maxresponsebody">MaxResponseBody</a></li>
+<li><a href="#maxrequestlinelength">MaxRequestLineLength</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Logging &amp; Metrics</summary>
+<ul>
+<li><a href="#accesslogfile">AccessLogFile</a></li>
+<li><a href="#errorlogfile">ErrorLogFile</a></li>
+<li><a href="#disablelogs">DisableLogs</a></li>
+<li><a href="#metrics">Metrics</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Privacy &amp; Rate Limiting</summary>
+<ul>
+<li><a href="#clientsecuritymode">ClientSecurityMode</a></li>
+<li><a href="#clientsecurityipsalt">ClientSecurityIPSalt</a></li>
+<li><a href="#ratelimit">RateLimit</a></li>
+</ul>
+</details><details class="docs-group" open><summary>File &amp; Socket I/O</summary>
+<ul>
+<li><a href="#indexfiles">IndexFiles</a></li>
+<li><a href="#maxrequestbacklog">MaxRequestBacklog</a></li>
+<li><a href="#requestbuffersize">RequestBufferSize</a></li>
+<li><a href="#responsebuffersize">ResponseBufferSize</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Performance</summary>
+<ul>
+<li><a href="#minresponsecompressionsize">MinResponseCompressionSize</a></li>
+<li><a href="#idlethreadsperchild">IdleThreadsPerChild</a></li>
+<li><a href="#maxthreadsperchild">MaxThreadsPerChild</a></li>
+<li><a href="#maxfilecacheentries">MaxFileCacheEntries</a></li>
+<li><a href="#maxcacheablefilesize">MaxCacheableFileSize</a></li>
+<li><a href="#maxfilecachetotalsize">MaxFileCacheTotalSize</a></li>
+<li><a href="#filecacherevalidationinterval">FileCacheRevalidationInterval</a></li>
+</ul>
+</details><details class="docs-group" open><summary>Startup &amp; Console</summary>
+<ul>
+<li><a href="#showwelcomebanner">ShowWelcomeBanner</a></li>
+<li><a href="#showdonationbanner">ShowDonationBanner</a></li>
+<li><a href="#showprivilegedeescalationmessage">ShowPrivilegeDeescalationMessage</a></li>
+<li><a href="#startupchecklatestrelease">StartupCheckLatestRelease</a></li>
+</ul></details></nav>
+                </details>
+            </aside>
+            <main id="main-content" class="docs-content" tabindex="-1">
+                <h1 id="configuration-reference">Configuration Reference<a class="headerlink" href="#configuration-reference" title="Permanent link">#</a></h1>
+<p><span id="configmd"></span>The Mercury HTTP server provides a highly customizable configuration interface in <code>conf/mercury.conf</code>.</p>
+<p>All configuration nodes must be wrapped within a singular <code>&lt;Mercury&gt;</code> root node. All child nodes are optional; any omitted setting automatically falls back to its documented default value. Command-line flags (such as <code>-p, --port</code> and <code>-r, --root</code>) take precedence over both configured and default values.</p>
+<p>This reference is also available as a <a href="https://mercury.wowtravis.com/docs/">browsable documentation page</a>.</p>
+<h2 id="config">Config<a class="headerlink" href="#config" title="Permanent link">#</a></h2>
+<h3 id="documentroot">DocumentRoot<a class="headerlink" href="#documentroot" title="Permanent link">#</a></h3>
+<p>Specifies where files are served from, relative to the current working directory, configuration file directory, or Mercury directory. Can be overridden on the command line via <code>-r, --root &lt;path&gt;</code>.</p>
+<p>Default: <code>./public/</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;DocumentRoot&gt;</span><span class="w"> </span>./public/<span class="w"> </span><span class="nt">&lt;/DocumentRoot&gt;</span>
+</code></pre></div>
+
+<h3 id="port">Port<a class="headerlink" href="#port" title="Permanent link">#</a></h3>
+<p>Specifies what port will be used to serve cleartext (non-HTTPS) content (valid range: 1–65535). Can be overridden on the command line via <code>-p, --port &lt;port&gt;</code>.</p>
+<p>Default: <code>80</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Port&gt;</span><span class="w"> </span>80<span class="w"> </span><span class="nt">&lt;/Port&gt;</span>
+</code></pre></div>
+
+<h3 id="tlsport">TLSPort<a class="headerlink" href="#tlsport" title="Permanent link">#</a></h3>
+<p>Specifies which port to serve SSL/TLS traffic over (valid range: 1–65535), or "off" if disabled.</p>
+<p>See <a href="#tlscertfile">TLSCertFile</a> and <a href="#tlskeyfile">TLSKeyFile</a>.</p>
+<p>Default: <code>off</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;TLSPort&gt;</span><span class="w"> </span>off<span class="w"> </span><span class="nt">&lt;/TLSPort&gt;</span>
+</code></pre></div>
+
+<h3 id="tlscertfile">TLSCertFile<a class="headerlink" href="#tlscertfile" title="Permanent link">#</a></h3>
+<p>Specifies the path to the SSL/TLS public certificate file (PEM format).</p>
+<p><em>(Also accepts <code>&lt;TLSCertificateFile&gt;</code>)</em></p>
+<p>Default: <code>./conf/ssl/cert.pem</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;TLSCertFile&gt;</span><span class="w"> </span>./conf/ssl/cert.pem<span class="w"> </span><span class="nt">&lt;/TLSCertFile&gt;</span>
+</code></pre></div>
+
+<h3 id="tlskeyfile">TLSKeyFile<a class="headerlink" href="#tlskeyfile" title="Permanent link">#</a></h3>
+<p>Specifies the path to the SSL/TLS private key file (PEM format).</p>
+<p><em>(Also accepts <code>&lt;TLSPrivateKeyFile&gt;</code>)</em></p>
+<p>Default: <code>./conf/ssl/key.pem</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;TLSKeyFile&gt;</span><span class="w"> </span>./conf/ssl/key.pem<span class="w"> </span><span class="nt">&lt;/TLSKeyFile&gt;</span>
+</code></pre></div>
+
+<h3 id="bindaddressipv4">BindAddressIPv4<a class="headerlink" href="#bindaddressipv4" title="Permanent link">#</a></h3>
+<p>Controls the socket bind address for IPv4, or "off" if disabled.</p>
+<p>Default: <code>0.0.0.0</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;BindAddressIPv4&gt;</span><span class="w"> </span>0.0.0.0<span class="w"> </span><span class="nt">&lt;/BindAddressIPv4&gt;</span>
+</code></pre></div>
+
+<h3 id="bindaddressipv6">BindAddressIPv6<a class="headerlink" href="#bindaddressipv6" title="Permanent link">#</a></h3>
+<p>Controls the socket bind address for IPv6, or "off" if disabled.</p>
+<p>Default: <code>::</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;BindAddressIPv6&gt;</span><span class="w"> </span>::<span class="w"> </span><span class="nt">&lt;/BindAddressIPv6&gt;</span>
+</code></pre></div>
+
+<h3 id="redirect">Redirect<a class="headerlink" href="#redirect" title="Permanent link">#</a></h3>
+<p>Controls temporary or permanent redirects for specific files or paths via Regex matching.</p>
+<p>You can use capture groups like $1 and $2 to reference specific capture groups in the pattern (or $0 for the whole matched string).</p>
+<p>Note A: the "to" attribute is NOT a regular expression, but does support referencing capture groups from the pattern.</p>
+<p>Note B: the pattern attribute matches the decoded, normalized URI and does NOT capture query strings. Query strings are preserved in their original encoded form, so <code>%26</code> stays <code>%26</code> rather than becoming a new parameter separator.</p>
+<p>The example below permanently redirects any HTML files in any directory under /foo/bar to the corresponding HTML file and directory in /baz/qux (see commented-out example below).</p>
+<p>Default: <em>None</em> (no HTTP redirects configured)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Redirect</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;/foo/bar/(.*?)/(.*?).html&quot;</span><span class="w"> </span><span class="na">to=</span><span class="s">&quot;/baz/qux/$1/$2.html&quot;</span><span class="nt">&gt;</span><span class="w"> </span>308<span class="w"> </span><span class="nt">&lt;/Redirect&gt;</span>
+</code></pre></div>
+
+<h3 id="rewrite">Rewrite<a class="headerlink" href="#rewrite" title="Permanent link">#</a></h3>
+<p>Controls internal rewrites for URIs for specific files or paths via Regex matching.</p>
+<p>You can use capture groups like $1 and $2 to reference specific capture groups in the pattern (or $0 for the whole matched string).</p>
+<p>Note A: the "to" attribute is NOT a regular expression, but does support referencing capture groups from the pattern.</p>
+<p>Note B: the pattern attribute matches the decoded, normalized URI and does NOT capture query strings. Query strings are preserved in their original encoded form, so <code>%26</code> stays <code>%26</code> rather than becoming a new parameter separator. Rewrites do not percent-decode the replacement path again.</p>
+<p>The example below rewrites traffic to any HTML files in any directory under /foo/bar to the corresponding HTML file and directory in /baz/qux (see commented-out example below).</p>
+<p>Default: <em>None</em> (no internal URI rewrites configured)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Rewrite</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;/foo/bar/(.*?)/(.*?).html&quot;</span><span class="w"> </span><span class="na">to=</span><span class="s">&quot;/baz/qux/$1/$2.html&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+</code></pre></div>
+
+<h3 id="match">Match<a class="headerlink" href="#match" title="Permanent link">#</a></h3>
+<p>Match allows individual file/directory control over resource access via regex matches for its <code>pattern</code> attribute.</p>
+<p>Note that the pattern matches the URI w/o the query string from the HTTP request, NOT an absolute path.</p>
+<p>The URI is percent-decoded once before matching. Backslashes and repeated slashes are normalized to forward slashes, and single-dot path segments are removed before access checks. Parent-directory segments (<code>..</code>), malformed percent escapes, and decoded control characters are rejected. A double-encoded escape remains literal text after the single decoding pass (e.g. <code>%2520</code> becomes <code>%20</code>, not a space).</p>
+<p>Default: <em>None</em> (no routing or header rules defined)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Header</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;Cache-Control&quot;</span><span class="nt">&gt;</span><span class="w"> </span>public,<span class="w"> </span>must-revalidate,<span class="w"> </span>max-age=300<span class="w"> </span><span class="nt">&lt;/Header&gt;</span>
+<span class="w">    </span><span class="nt">&lt;ShowDirectoryIndexes&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/ShowDirectoryIndexes&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Access</span><span class="w"> </span><span class="na">mode=</span><span class="s">&quot;deny all&quot;</span><span class="nt">&gt;</span>
+<span class="w">        </span><span class="nt">&lt;Allow&gt;</span><span class="w"> </span>127.0.0.1<span class="w"> </span><span class="nt">&lt;/Allow&gt;</span>
+<span class="w">        </span><span class="nt">&lt;Allow&gt;</span><span class="w"> </span>::1<span class="w"> </span><span class="nt">&lt;/Allow&gt;</span>
+<span class="w">    </span><span class="nt">&lt;/Access&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--access">Match &gt; Access<a class="headerlink" href="#match--access" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Controls access to content, only valid within a Match.</p>
+<p>The "mode" attribute controls the default policy, either to deny all except for hosts in the Allow nodes or to allow all except for hosts in the Deny nodes.</p>
+<p>Note that if the mode is set to "deny all" then any Deny nodes are skipped, and vice versa for "allow all" and Allow nodes.</p>
+<p>Valid modes: <code>"deny all" | "allow all"</code></p>
+<p>Default: <code>allow all</code> (if omitted, unrestricted access is permitted to all clients)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Header</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;X-Dummy-Header&quot;</span><span class="nt">&gt;</span><span class="w"> </span>1<span class="w"> </span><span class="nt">&lt;/Header&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Access</span><span class="w"> </span><span class="na">mode=</span><span class="s">&quot;deny all&quot;</span><span class="nt">&gt;</span>
+<span class="w">        </span><span class="nt">&lt;Allow&gt;</span><span class="w"> </span>127.0.0.1<span class="w"> </span><span class="nt">&lt;/Allow&gt;</span>
+<span class="w">        </span><span class="nt">&lt;Allow&gt;</span><span class="w"> </span>::1<span class="w"> </span><span class="nt">&lt;/Allow&gt;</span>
+<span class="w">    </span><span class="nt">&lt;/Access&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--header">Match &gt; Header<a class="headerlink" href="#match--header" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Allows HTTP response headers to be set, only valid within a Match.</p>
+<p>Default: <em>None</em> (no additional custom response headers injected)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Header</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;Cache-Control&quot;</span><span class="nt">&gt;</span><span class="w"> </span>public,<span class="w"> </span>must-revalidate,<span class="w"> </span>max-age=300<span class="w"> </span><span class="nt">&lt;/Header&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--showdirectoryindexes">Match &gt; ShowDirectoryIndexes<a class="headerlink" href="#match--showdirectoryindexes" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Enables or disables directory index listings, only valid within a Match (either "on" or "off").</p>
+<p>Only the first ShowDirectoryIndexes node will be recognized.</p>
+<p>Default: <code>on</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;ShowDirectoryIndexes&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/ShowDirectoryIndexes&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--filterifheadermatch">Match &gt; FilterIfHeaderMatch<a class="headerlink" href="#match--filterifheadermatch" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Modifies the encasing Match block to restrict access to only Requests which have a header that matches the following pattern (Regex match).</p>
+<p>Note: header names are case insensitive.</p>
+<p>Default: <em>None</em> (all matching URIs are processed regardless of header values)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;FilterIfHeaderMatch</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;X-Header-To-Match&quot;</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;text\/plain; charset\=utf\-8&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--filterifnotheadermatch">Match &gt; FilterIfNotHeaderMatch<a class="headerlink" href="#match--filterifnotheadermatch" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Modifies the encasing Match block to restrict access to only Requests which have a header that does not match the following pattern (Regex match).</p>
+<p>Note: header names are case insensitive.</p>
+<p>Default: <em>None</em> (no negative header match filter applied)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;FilterIfNotHeaderMatch</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;X-Header-To-Not-Match&quot;</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^curl\/.+$&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--filterifheaderexist">Match &gt; FilterIfHeaderExist<a class="headerlink" href="#match--filterifheaderexist" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Modifies the encasing Match block to restrict access to only Requests which have a certain header.</p>
+<p>Note: header names are case insensitive.</p>
+<p>Default: <em>None</em> (no header existence requirement)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;FilterIfHeaderExist</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;X-Header-To-Accept&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="match--filterifnotheaderexist">Match &gt; FilterIfNotHeaderExist<a class="headerlink" href="#match--filterifnotheaderexist" title="Permanent link">#</a></h3>
+<p>NOTE: Only valid within a Match block.</p>
+<p>Modifies the encasing Match block to restrict access to only Requests which do not have a certain header.</p>
+<p>Note: header names are case insensitive.</p>
+<p>Default: <em>None</em> (no header absence requirement)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;Match</span><span class="w"> </span><span class="na">pattern=</span><span class="s">&quot;^.*$&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;FilterIfNotHeaderExist</span><span class="w"> </span><span class="na">name=</span><span class="s">&quot;X-Header-To-Reject&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="nt">&lt;/Match&gt;</span>
+</code></pre></div>
+
+<h3 id="enablefastcgi">EnableFastCGI<a class="headerlink" href="#enablefastcgi" title="Permanent link">#</a></h3>
+<p>Whether or not to send PHP requests to a FastCGI backend instead of starting a CGI process for each request.</p>
+<p>When enabled:</p>
+<ul>
+<li>FastCGI takes precedence over <code>EnablePHPCGI</code>. Backend failures do not fall back to CGI.</li>
+<li>PHP execution remains limited to HTTP/1.1. HTTP/1.0 and HTTP/0.9 PHP requests return <code>403</code>.</li>
+<li><strong>Windows:</strong> Mercury reuses an existing listener at <code>127.0.0.1</code> or <code>localhost</code>, or starts <code>WinPHPCGIPath</code> with <code>-b</code> on the configured port. Mercury stops only the PHP process it started when Mercury exits.</li>
+<li><strong>Linux:</strong> With <code>FastCGIAddress</code> omitted or set to <code>auto</code>, Mercury starts a private PHP-FPM pool as its runtime user and stops it on shutdown. Explicit addresses use separately managed backends.</li>
+</ul>
+<p>NOTE: Linux automatic startup requires <code>php-fpm</code> to be installed and a non-root runtime user. Mercury drops sudo/doas privileges to the invoking account before starting PHP-FPM. No system service, file ownership, or socket ACL changes are required.</p>
+<p>NOTE: Windows endpoints other than <code>127.0.0.1</code> or <code>localhost</code> require a separately started backend. UNIX domain sockets are supported on Linux only.</p>
+<p>Default: <code>off</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;EnableFastCGI&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/EnableFastCGI&gt;</span>
+</code></pre></div>
+
+<h3 id="fastcgiaddress">FastCGIAddress<a class="headerlink" href="#fastcgiaddress" title="Permanent link">#</a></h3>
+<p>Specifies where Mercury connects to the FastCGI backend. Used when <code>EnableFastCGI</code> is enabled.</p>
+<p>Supported formats:</p>
+<ul>
+<li><code>auto</code>: On Linux, starts a private PHP-FPM pool using the highest-version executable found in PATH and standard install directories. Mercury creates a private temporary socket and configuration. On Windows, uses <code>127.0.0.1:9000</code>.</li>
+<li>UNIX domain socket: <code>unix:/path/to/socket.sock</code> or <code>/path/to/socket.sock</code> (Linux only).</li>
+<li>TCP socket: <code>host:port</code>, <code>ip:port</code>, or <code>[IPv6]:port</code>, e.g. <code>localhost:9000</code>, <code>127.0.0.1:9000</code>, or <code>[::1]:9000</code>.</li>
+</ul>
+<p>For an explicitly configured Linux backend, match its pool's <code>listen</code> setting. Mercury must be able to access the socket, and the pool's worker user must be able to read your PHP files. Explicit addresses are never automatically started or stopped.</p>
+<p>If automatic startup fails, Mercury prints diagnostics and PHP requests return <code>502</code>; it does not switch to a system pool. Static files remain available.</p>
+<p>Default: <code>auto</code></p>
+<p>Example (automatic Linux development pool):</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;EnableFastCGI&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/EnableFastCGI&gt;</span>
+<span class="nt">&lt;FastCGIAddress&gt;</span><span class="w"> </span>auto<span class="w"> </span><span class="nt">&lt;/FastCGIAddress&gt;</span>
+</code></pre></div>
+
+<p>Example (externally managed Linux pool):</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;FastCGIAddress&gt;</span><span class="w"> </span>unix:/run/php/php8.3-fpm.sock<span class="w"> </span><span class="nt">&lt;/FastCGIAddress&gt;</span>
+</code></pre></div>
+
+<p>Example (Windows or Linux):</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;FastCGIAddress&gt;</span><span class="w"> </span>127.0.0.1:9000<span class="w"> </span><span class="nt">&lt;/FastCGIAddress&gt;</span>
+</code></pre></div>
+
+<h3 id="fastcgitimeout">FastCGITimeout<a class="headerlink" href="#fastcgitimeout" title="Permanent link">#</a></h3>
+<p>Timeout in seconds for FastCGI socket reads and writes. A timed-out PHP request returns <code>504 Gateway Timeout</code>.</p>
+<p>Must be a positive whole number. Used when <code>EnableFastCGI</code> is enabled.</p>
+<p>Default: <code>10</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;FastCGITimeout&gt;</span><span class="w"> </span>10<span class="w"> </span><span class="nt">&lt;/FastCGITimeout&gt;</span>
+</code></pre></div>
+
+<h3 id="enablephpcgi">EnablePHPCGI<a class="headerlink" href="#enablephpcgi" title="Permanent link">#</a></h3>
+<p>Whether or not to pass through requests for PHP files to a PHP-CGI process.</p>
+<p><code>WinPHPCGIPath</code> is used when either <code>EnablePHPCGI</code> or <code>EnableFastCGI</code> is enabled.</p>
+<p>Default: <code>off</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;EnablePHPCGI&gt;</span><span class="w"> </span>off<span class="w"> </span><span class="nt">&lt;/EnablePHPCGI&gt;</span>
+</code></pre></div>
+
+<h3 id="winphpcgipath">WinPHPCGIPath<a class="headerlink" href="#winphpcgipath" title="Permanent link">#</a></h3>
+<p>Points to the <code>php-cgi.exe</code> executable used for CGI requests and automatic Windows FastCGI startup.</p>
+<p><code>conf/setup_php.ps1</code> generates two PHP configurations beside this executable:</p>
+<ul>
+<li><code>php.ini</code>: Used by FastCGI, with OPcache enabled</li>
+<li><code>mercury-cgi.ini</code>: Used by legacy CGI, with OPcache unloaded to avoid Windows worker crashes</li>
+</ul>
+<p>Edit the corresponding INI file to customize each mode. Legacy CGI ignores additional INI scan directories when <code>mercury-cgi.ini</code> exists; otherwise, it uses PHP's normal configuration lookup.</p>
+<p>NOTE: This node applies to Windows only.</p>
+<p>Default: <code>./php/php-cgi.exe</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;WinPHPCGIPath&gt;</span><span class="w"> </span>./php/php-cgi.exe<span class="w"> </span><span class="nt">&lt;/WinPHPCGIPath&gt;</span>
+</code></pre></div>
+
+<h3 id="cgitimeout">CGITimeout<a class="headerlink" href="#cgitimeout" title="Permanent link">#</a></h3>
+<p>Sets total execution timeout in seconds for each traditional PHP-CGI request on Linux.</p>
+<p>The timeout covers request-body delivery, stdout/stderr capture, and worker exit.
+Timed-out workers are stopped and the request returns <code>504 Gateway Timeout</code>.
+PHP diagnostics are written to the error log, separately from response content.</p>
+<p>NOTE: This node applies to Linux CGI only. FastCGI uses <code>FastCGITimeout</code>.</p>
+<p>Default: <code>30</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;CGITimeout&gt;</span><span class="w"> </span>30<span class="w"> </span><span class="nt">&lt;/CGITimeout&gt;</span>
+</code></pre></div>
+
+<h3 id="keepalive">KeepAlive<a class="headerlink" href="#keepalive" title="Permanent link">#</a></h3>
+<p>Controls whether connections may remain open for later requests.</p>
+<p>When enabled, HTTP/1.1 connections are persistent by default; HTTP/1.0 requests must explicitly include the <code>keep-alive</code> Connection option. Option names are case-insensitive, and <code>close</code> takes precedence over <code>keep-alive</code>, including across repeated Connection headers. HTTP/0.9 connections close after the response.</p>
+<p>When disabled, connections close after each response. KeepAliveMaxTimeout and KeepAliveMaxRequests still limit persistence when enabled.</p>
+<p>Default: <code>on</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;KeepAlive&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/KeepAlive&gt;</span>
+</code></pre></div>
+
+<h3 id="keepalivemaxtimeout">KeepAliveMaxTimeout<a class="headerlink" href="#keepalivemaxtimeout" title="Permanent link">#</a></h3>
+<p>Specifies how long a keep-alive connection will wait for subsequent requests in SECONDS, if keep-alive connections are enabled.</p>
+<p>Default: <code>3</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;KeepAliveMaxTimeout&gt;</span><span class="w"> </span>3<span class="w"> </span><span class="nt">&lt;/KeepAliveMaxTimeout&gt;</span>
+</code></pre></div>
+
+<h3 id="keepalivemaxrequests">KeepAliveMaxRequests<a class="headerlink" href="#keepalivemaxrequests" title="Permanent link">#</a></h3>
+<p>Specifies how many requests are allowed per keep-alive connection, if keep-alive connections are enabled.</p>
+<p>Default: <code>100</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;KeepAliveMaxRequests&gt;</span><span class="w"> </span>100<span class="w"> </span><span class="nt">&lt;/KeepAliveMaxRequests&gt;</span>
+</code></pre></div>
+
+<h3 id="enablelegacyhttpversions">EnableLegacyHTTPVersions<a class="headerlink" href="#enablelegacyhttpversions" title="Permanent link">#</a></h3>
+<p>Enables or disables legacy HTTP versions (HTTP/0.9, HTTP/1.0).</p>
+<p>Note that the minimum HTTP version supported for PHP responses is HTTP/1.1.
+<strong>When PHP is enabled</strong> and the client requests a PHP file on HTTP/0.9, the connection is closed, and on HTTP/1.0 a 403 Forbidden status is returned.
+This prevents leaking sensitive PHP source code as static files, however if PHP is disabled then PHP source files are returned in responses <strong>regardless of HTTP version</strong>.</p>
+<p>Default: <code>on</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;EnableLegacyHTTPVersions&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/EnableLegacyHTTPVersions&gt;</span>
+</code></pre></div>
+
+<h3 id="enablecustomstatusdocs">EnableCustomStatusDocs<a class="headerlink" href="#enablecustomstatusdocs" title="Permanent link">#</a></h3>
+<p>When enabled, overrides default HTTP status &amp; error documents with user-defined ones.
+Custom status documents must be immediate children of the document root and must have the ".html" extension.</p>
+<p>Each status document should be named with the 3-digit HTTP status code, such as <code>/500.html</code>, <code>/404.html</code>, and so forth.</p>
+<p>Default: <code>on</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;EnableCustomStatusDocs&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/EnableCustomStatusDocs&gt;</span>
+</code></pre></div>
+
+<h3 id="maxrequestbody">MaxRequestBody<a class="headerlink" href="#maxrequestbody" title="Permanent link">#</a></h3>
+<p>Specifies how large an incoming request's body is allowed to be, in bytes.</p>
+<p>Request bodies use Content-Length framing. Invalid or overflowing lengths, duplicate Content-Length headers, and unsupported request Transfer-Encoding are rejected with 400 Bad Request. Chunked request bodies are not supported; this does not affect chunked responses.</p>
+<p>If you experience 413 Content Too Large statuses being returned, you can increase this value but beware that increasing this value too large may slow down your machine and/or cause issues.</p>
+<p>Default: <code>268435456</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxRequestBody&gt;</span><span class="w"> </span>268435456<span class="w"> </span><span class="nt">&lt;/MaxRequestBody&gt;</span>
+</code></pre></div>
+
+<h3 id="maxresponsebody">MaxResponseBody<a class="headerlink" href="#maxresponsebody" title="Permanent link">#</a></h3>
+<p>Specifies how large an outgoing response's body is allowed to be, in bytes.</p>
+<p>If you experience 413 Content Too Large statuses being returned, you can increase this value but beware that increasing this value too large may slow down your machine and/or cause issues.</p>
+<p>Default: <code>268435456</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxResponseBody&gt;</span><span class="w"> </span>268435456<span class="w"> </span><span class="nt">&lt;/MaxResponseBody&gt;</span>
+</code></pre></div>
+
+<h3 id="maxrequestlinelength">MaxRequestLineLength<a class="headerlink" href="#maxrequestlinelength" title="Permanent link">#</a></h3>
+<p>Specifies how long the request line is allowed to be, in bytes.</p>
+<p>Includes the method, protocol version, and URI.</p>
+<p>Default: <code>4096</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxRequestLineLength&gt;</span><span class="w"> </span>4096<span class="w"> </span><span class="nt">&lt;/MaxRequestLineLength&gt;</span>
+</code></pre></div>
+
+<h3 id="accesslogfile">AccessLogFile<a class="headerlink" href="#accesslogfile" title="Permanent link">#</a></h3>
+<p>Specifies where server access logs are stored. Overridden if <code>DisableLogs</code> is set to <code>on</code>.</p>
+<p>Attributes:
+- <code>format</code>: Output format, either <code>text</code> or <code>json</code> (default: <code>text</code>). When set to <code>json</code>, access logs emit newline-delimited JSON (NDJSON) objects containing timestamps (ISO 8601 UTC), request metadata (<code>method</code>, <code>uri</code>, <code>status</code>, <code>http_version</code>), <code>latency_ms</code>, <code>bytes_sent</code>, <code>user_agent</code>, <code>referer</code>, and privacy-sanitized <code>client_ip</code>.</p>
+<p>Default: <code>./logs/access.log</code></p>
+<p>Examples:</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">&lt;!-- Standard text format (default) --&gt;</span>
+<span class="nt">&lt;AccessLogFile&gt;</span><span class="w"> </span>./logs/access.log<span class="w"> </span><span class="nt">&lt;/AccessLogFile&gt;</span>
+
+<span class="cm">&lt;!-- Structured NDJSON format --&gt;</span>
+<span class="nt">&lt;AccessLogFile</span><span class="w"> </span><span class="na">format=</span><span class="s">&quot;json&quot;</span><span class="nt">&gt;</span><span class="w"> </span>./logs/access.json.log<span class="w"> </span><span class="nt">&lt;/AccessLogFile&gt;</span>
+</code></pre></div>
+
+<h4 id="access-log-json-schema-formatjson">Access Log JSON Schema (<code>format="json"</code>)<a class="headerlink" href="#access-log-json-schema-formatjson" title="Permanent link">#</a></h4>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timestamp</code></td>
+<td>string</td>
+<td>ISO 8601 UTC timestamp with millisecond precision (<code>YYYY-MM-DDTHH:MM:SS.sssZ</code>)</td>
+</tr>
+<tr>
+<td><code>level</code></td>
+<td>string</td>
+<td>Severity level: <code>"info"</code> (status 1xx–3xx), <code>"warn"</code> (status 4xx), or <code>"error"</code> (status 5xx)</td>
+</tr>
+<tr>
+<td><code>event</code></td>
+<td>string</td>
+<td>Event classification identifier (<code>"request"</code>)</td>
+</tr>
+<tr>
+<td><code>client_ip</code></td>
+<td>string</td>
+<td>Remote client IP address, sanitized according to <code>ClientSecurityMode</code></td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td>string</td>
+<td>HTTP request method (e.g. <code>"GET"</code>, <code>"POST"</code>)</td>
+</tr>
+<tr>
+<td><code>uri</code></td>
+<td>string</td>
+<td>Requested URI path and query string</td>
+</tr>
+<tr>
+<td><code>status</code></td>
+<td>integer</td>
+<td>HTTP response status code (e.g. <code>200</code>)</td>
+</tr>
+<tr>
+<td><code>http_version</code></td>
+<td>string</td>
+<td>Protocol version string (e.g. <code>"HTTP/1.1"</code>)</td>
+</tr>
+<tr>
+<td><code>bytes_sent</code></td>
+<td>integer</td>
+<td>Total response bytes transmitted to client socket (headers and body)</td>
+</tr>
+<tr>
+<td><code>latency_ms</code></td>
+<td>number</td>
+<td>End-to-end request processing latency in milliseconds</td>
+</tr>
+<tr>
+<td><code>user_agent</code></td>
+<td>string</td>
+<td>Sanitized <code>User-Agent</code> request header</td>
+</tr>
+<tr>
+<td><code>referer</code></td>
+<td>string</td>
+<td>Sanitized <code>Referer</code> request header</td>
+</tr>
+</tbody>
+</table>
+<p>Operational lifecycle events (startup, listener binding, and shutdown) emit matching structured records:
+- <strong>Startup</strong>: <code>{"timestamp": "...", "level": "info", "event": "startup", "version": "0.41.0", "message": "..."}</code>
+- <strong>Listen</strong>: <code>{"timestamp": "...", "level": "info", "event": "listen", "protocol": "tcp4", "port": 8080, "tls": false, "message": "..."}</code>
+- <strong>Shutdown</strong>: <code>{"timestamp": "...", "level": "info", "event": "shutdown", "message": "..."}</code></p>
+<h3 id="errorlogfile">ErrorLogFile<a class="headerlink" href="#errorlogfile" title="Permanent link">#</a></h3>
+<p>Specifies where server error logs are stored. Overridden if <code>DisableLogs</code> is set to <code>on</code>.</p>
+<p>Attributes:
+- <code>format</code>: Output format, either <code>text</code> or <code>json</code> (default: <code>text</code>). When set to <code>json</code>, error logs emit newline-delimited JSON (NDJSON) objects containing timestamps (ISO 8601 UTC), log level (<code>error</code>), event type, and the escaped error message.</p>
+<p>Default: <code>./logs/error.log</code></p>
+<p>Examples:</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">&lt;!-- Standard text format (default) --&gt;</span>
+<span class="nt">&lt;ErrorLogFile&gt;</span><span class="w"> </span>./logs/error.log<span class="w"> </span><span class="nt">&lt;/ErrorLogFile&gt;</span>
+
+<span class="cm">&lt;!-- Structured NDJSON format --&gt;</span>
+<span class="nt">&lt;ErrorLogFile</span><span class="w"> </span><span class="na">format=</span><span class="s">&quot;json&quot;</span><span class="nt">&gt;</span><span class="w"> </span>./logs/error.json.log<span class="w"> </span><span class="nt">&lt;/ErrorLogFile&gt;</span>
+</code></pre></div>
+
+<h4 id="error-log-json-schema-formatjson">Error Log JSON Schema (<code>format="json"</code>)<a class="headerlink" href="#error-log-json-schema-formatjson" title="Permanent link">#</a></h4>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>timestamp</code></td>
+<td>string</td>
+<td>ISO 8601 UTC timestamp with millisecond precision (<code>YYYY-MM-DDTHH:MM:SS.sssZ</code>)</td>
+</tr>
+<tr>
+<td><code>level</code></td>
+<td>string</td>
+<td>Log severity level (<code>"error"</code>)</td>
+</tr>
+<tr>
+<td><code>event</code></td>
+<td>string</td>
+<td>Operational event identifier (<code>"error"</code>)</td>
+</tr>
+<tr>
+<td><code>message</code></td>
+<td>string</td>
+<td>Escaped error message description</td>
+</tr>
+</tbody>
+</table>
+<h3 id="disablelogs">DisableLogs<a class="headerlink" href="#disablelogs" title="Permanent link">#</a></h3>
+<p>Disables all server logging (both access and error logs).</p>
+<p>When set to <code>on</code>, this setting overrides both <code>AccessLogFile</code> and <code>ErrorLogFile</code>, suppressing disk writes, string formatting, and logger worker thread processing entirely.</p>
+<p>Default: <code>off</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;DisableLogs&gt;</span><span class="w"> </span>on<span class="w"> </span><span class="nt">&lt;/DisableLogs&gt;</span>
+</code></pre></div>
+
+<h3 id="metrics">Metrics<a class="headerlink" href="#metrics" title="Permanent link">#</a></h3>
+<p>Exposes server telemetry in standard Prometheus / OpenMetrics 0.0.4 plain-text format over an internal HTTP route.</p>
+<p>Attributes:
+- <code>enabled</code>: <code>true</code> or <code>false</code> (default: <code>true</code> when <code>&lt;Metrics&gt;</code> tag is present; server defaults to <code>off</code> when omitted)
+- <code>path</code>: URL route where telemetry is served (default: <code>/metrics</code>)</p>
+<p>Child nodes:
+- <code>&lt;AllowCIDR&gt;</code>: Subnets or individual IP addresses permitted to scrape the endpoint in CIDR notation (e.g. <code>127.0.0.1/32</code>, <code>::1/128</code>, <code>10.0.0.0/8</code>). Multiple <code>&lt;AllowCIDR&gt;</code> elements may be declared. If omitted, access defaults strictly to loopback (<code>127.0.0.1/32</code>, <code>::1/128</code>). Unauthorized requests receive <code>403 Forbidden</code>.
+- <code>&lt;TrackLatency enabled="true|false" /&gt;</code>: Toggles collection of request duration latency histograms (default: <code>true</code>). When set to <code>false</code>, duration tracking overhead is eliminated and latency histogram metrics are omitted from the export payload.</p>
+<p>Supported HTTP Verbs:
+- <code>GET</code> and <code>HEAD</code> (non-GET/HEAD verbs return <code>405 Method Not Allowed</code> with <code>Allow: GET, HEAD</code>).</p>
+<p>Exported Prometheus Metrics:</p>
+<table tabindex="0">
+<thead>
+<tr>
+<th>Metric Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Labels</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mercury_http_requests_total</code></td>
+<td>Counter</td>
+<td>Total completed HTTP requests</td>
+<td><code>method</code> (<code>GET</code>, <code>POST</code>, ...), <code>status</code> (<code>2xx</code>, <code>3xx</code>, <code>4xx</code>, <code>5xx</code>, <code>other</code>), <code>handler</code> (<code>static</code>, <code>cgi</code>, <code>fastcgi</code>)</td>
+</tr>
+<tr>
+<td><code>mercury_http_request_duration_seconds</code></td>
+<td>Histogram</td>
+<td>Request duration latency in seconds</td>
+<td><code>le</code> (<code>0.005</code>, <code>0.01</code>, <code>0.025</code>, <code>0.05</code>, <code>0.1</code>, <code>0.25</code>, <code>0.5</code>, <code>1.0</code>, <code>2.5</code>, <code>5.0</code>, <code>+Inf</code>), plus <code>_sum</code> and <code>_count</code></td>
+</tr>
+<tr>
+<td><code>mercury_http_bytes_received_total</code></td>
+<td>Counter</td>
+<td>Cumulative ingress bytes read from client sockets</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_http_bytes_sent_total</code></td>
+<td>Counter</td>
+<td>Cumulative egress bytes written to client sockets</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_active_connections</code></td>
+<td>Gauge</td>
+<td>Current number of active client TCP connections</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_total_connections</code></td>
+<td>Counter</td>
+<td>Cumulative count of accepted client TCP connections</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_workers_active</code></td>
+<td>Gauge</td>
+<td>Current number of thread pool worker threads actively processing requests</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_process_resident_memory_bytes</code></td>
+<td>Gauge</td>
+<td>Resident set size (RSS) memory in bytes</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_process_cpu_seconds_total</code></td>
+<td>Counter</td>
+<td>Cumulative user and system CPU time in seconds</td>
+<td>None</td>
+</tr>
+<tr>
+<td><code>mercury_process_uptime_seconds</code></td>
+<td>Gauge</td>
+<td>Process uptime in seconds</td>
+<td>None</td>
+</tr>
+</tbody>
+</table>
+<p>Default: <code>off</code></p>
+<p>Examples:</p>
+<div class="codehilite"><pre><span></span><code><span class="cm">&lt;!-- Default metrics exporter (loopback only at /metrics) --&gt;</span>
+<span class="nt">&lt;Metrics</span><span class="w"> </span><span class="na">enabled=</span><span class="s">&quot;true&quot;</span><span class="w"> </span><span class="na">path=</span><span class="s">&quot;/metrics&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+
+<span class="cm">&lt;!-- Metrics with private network CIDR allowlist and latency histogram --&gt;</span>
+<span class="nt">&lt;Metrics</span><span class="w"> </span><span class="na">enabled=</span><span class="s">&quot;true&quot;</span><span class="w"> </span><span class="na">path=</span><span class="s">&quot;/metrics&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;AllowCIDR&gt;</span>127.0.0.1/32<span class="nt">&lt;/AllowCIDR&gt;</span>
+<span class="w">    </span><span class="nt">&lt;AllowCIDR&gt;</span>::1/128<span class="nt">&lt;/AllowCIDR&gt;</span>
+<span class="w">    </span><span class="nt">&lt;AllowCIDR&gt;</span>10.0.0.0/8<span class="nt">&lt;/AllowCIDR&gt;</span>
+<span class="w">    </span><span class="nt">&lt;TrackLatency</span><span class="w"> </span><span class="na">enabled=</span><span class="s">&quot;true&quot;</span><span class="w"> </span><span class="nt">/&gt;</span>
+<span class="nt">&lt;/Metrics&gt;</span>
+</code></pre></div>
+
+<h3 id="clientsecuritymode">ClientSecurityMode<a class="headerlink" href="#clientsecuritymode" title="Permanent link">#</a></h3>
+<p>Controls how incoming client IP addresses are logged.</p>
+<ul>
+<li>Minimal: doesn't obfuscate <strong>ANY</strong> client IPs from logs</li>
+<li>GPCMasked: doesn't obfuscate any client IPs from logs <strong>EXCEPT</strong> those with a DNT/Sec-GPC header, zeroing the last few bits (8 for IPv4, 80 for IPv6)</li>
+<li>GPCHashed: same as GPCMasked except DNT/Sec-GPC client IPs are completely anomymized by logging a hash of their IP (useful for rate limiting via hash comparison but doesn't reveal their IP directly)</li>
+<li>Masked: <strong>ALL</strong> client IPs have their last few bits masked in logs (8 for IPv4, 80 for IPv6)</li>
+<li>Hashed: <strong>ALL</strong> client IPs are hashed in logs</li>
+</ul>
+<p>Default: <code>GPCMasked</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;ClientSecurityMode&gt;</span><span class="w"> </span>GPCMasked<span class="w"> </span><span class="nt">&lt;/ClientSecurityMode&gt;</span>
+</code></pre></div>
+
+<h3 id="clientsecurityipsalt">ClientSecurityIPSalt<a class="headerlink" href="#clientsecurityipsalt" title="Permanent link">#</a></h3>
+<p>The salt for the ClientSecurityMode hashing algorithm for anonymous IP addresses (must be at least 16 characters / 128 bits).</p>
+<p>Default: <code>fAhGD0OnCe4YhSyx</code>, although <strong>this value is arbitrary and should be changed for production</strong></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;ClientSecurityIPSalt&gt;</span><span class="w"> </span>CXt6NX36UdsVCl5o<span class="w"> </span><span class="nt">&lt;/ClientSecurityIPSalt&gt;</span>
+</code></pre></div>
+
+<h3 id="ratelimit">RateLimit<a class="headerlink" href="#ratelimit" title="Permanent link">#</a></h3>
+<p>Controls client IP rate limiting to mitigate denial-of-service (DoS) floods and brute-force attempts via a token bucket algorithm.</p>
+<p>Attributes:
+- <code>enabled</code>: <code>on</code> or <code>off</code> (default: <code>off</code>)
+- <code>rate</code>: Token replenishment speed in requests per second added back to the client's bucket (default: <code>100</code>, e.g. <code>2</code> adds one request every 0.5s)
+- <code>burst</code>: Maximum bucket capacity — the number of requests a client can send instantaneously in an initial spike before being limited (default: <code>20</code>)</p>
+<p>When a client exhausts their available burst tokens, subsequent requests receive <code>429 Too Many Requests</code> with a <code>Retry-After</code> header until tokens replenish according to <code>rate</code>.</p>
+<p>Child nodes:
+- <code>&lt;Whitelist&gt;</code>: Optional IP addresses or CIDR ranges exempt from rate limiting (e.g. <code>127.0.0.1/32</code>, <code>::1/128</code>). Multiple entries are allowed.</p>
+<p>When <code>ClientSecurityMode</code> is set to <code>GPCHashed</code> or <code>Hashed</code>, rate limiting uses the HMAC-SHA256 privacy hash of the client's IP, enforcing limits with zero knowledge of the raw IP address. In <code>GPCMasked</code> or <code>Masked</code> mode, rate limiting applies at the subnet level (<code>/24</code> for IPv4, <code>/48</code> for IPv6).</p>
+<p>Default: <code>off</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;RateLimit</span><span class="w"> </span><span class="na">enabled=</span><span class="s">&quot;on&quot;</span><span class="w"> </span><span class="na">rate=</span><span class="s">&quot;50&quot;</span><span class="w"> </span><span class="na">burst=</span><span class="s">&quot;10&quot;</span><span class="nt">&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Whitelist&gt;</span><span class="w"> </span>127.0.0.1<span class="w"> </span><span class="nt">&lt;/Whitelist&gt;</span>
+<span class="w">    </span><span class="nt">&lt;Whitelist&gt;</span><span class="w"> </span>::1<span class="w"> </span><span class="nt">&lt;/Whitelist&gt;</span>
+<span class="nt">&lt;/RateLimit&gt;</span>
+</code></pre></div>
+
+<h3 id="indexfiles">IndexFiles<a class="headerlink" href="#indexfiles" title="Permanent link">#</a></h3>
+<p>Specifies what name for index files will be served when accessing a directory by name.</p>
+<p>The order (left to right) specifies which files will be searched for first, or empty if desired (e.g. <code>&lt;IndexFiles&gt;&lt;/IndexFiles&gt;</code>). If this node is omitted, the default list is used.</p>
+<p>Default: <code>index.html, index.htm, index.php</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;IndexFiles&gt;</span><span class="w"> </span>index.html,<span class="w"> </span>index.htm,<span class="w"> </span>index.php<span class="w"> </span><span class="nt">&lt;/IndexFiles&gt;</span>
+</code></pre></div>
+
+<h3 id="maxrequestbacklog">MaxRequestBacklog<a class="headerlink" href="#maxrequestbacklog" title="Permanent link">#</a></h3>
+<p>Specifies how many queued requests the server can handle simultaneously (valid range: 1–65535).</p>
+<p>Default: <code>100</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxRequestBacklog&gt;</span><span class="w"> </span>100<span class="w"> </span><span class="nt">&lt;/MaxRequestBacklog&gt;</span>
+</code></pre></div>
+
+<h3 id="requestbuffersize">RequestBufferSize<a class="headerlink" href="#requestbuffersize" title="Permanent link">#</a></h3>
+<p>Specifies how large the read buffer is for requests, in bytes.</p>
+<p>This does not change the fixed 64 KiB limit for the request line and header section, including its terminating blank line. Exceeding that limit returns 431 Request Header Fields Too Large; MaxRequestLineLength separately limits the request line.</p>
+<p>Default: <code>16384</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;RequestBufferSize&gt;</span><span class="w"> </span>16384<span class="w"> </span><span class="nt">&lt;/RequestBufferSize&gt;</span>
+</code></pre></div>
+
+<h3 id="responsebuffersize">ResponseBufferSize<a class="headerlink" href="#responsebuffersize" title="Permanent link">#</a></h3>
+<p>Specifies how large the write buffer is for responses, in bytes.</p>
+<p>Default: <code>16384</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;ResponseBufferSize&gt;</span><span class="w"> </span>16384<span class="w"> </span><span class="nt">&lt;/ResponseBufferSize&gt;</span>
+</code></pre></div>
+
+<h3 id="minresponsecompressionsize">MinResponseCompressionSize<a class="headerlink" href="#minresponsecompressionsize" title="Permanent link">#</a></h3>
+<p>How small a response body must be to bypass using any compression methods (in bytes).</p>
+<p>This avoids the overhead and bloat of using compression algorithms on really small bodies, however values that are too large (ie. &gt; 1000 bytes) will increase network overhead.</p>
+<p>Default: <code>750</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MinResponseCompressionSize&gt;</span><span class="w"> </span>750<span class="w"> </span><span class="nt">&lt;/MinResponseCompressionSize&gt;</span>
+</code></pre></div>
+
+<h3 id="idlethreadsperchild">IdleThreadsPerChild<a class="headerlink" href="#idlethreadsperchild" title="Permanent link">#</a></h3>
+<p>Specifies how many connection threads exist for each server thread.</p>
+<p>Note that under heavy load, up to MaxThreadsPerChild threads may be created per server thread--this value is purely the default "idle" amount of threads available.</p>
+<p>There are four server threads: IPv4, IPv4 w/ TLS, IPv6, and IPv6 w/ TLS.</p>
+<p>Default: <code>4</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;IdleThreadsPerChild&gt;</span><span class="w"> </span>4<span class="w"> </span><span class="nt">&lt;/IdleThreadsPerChild&gt;</span>
+</code></pre></div>
+
+<h3 id="maxthreadsperchild">MaxThreadsPerChild<a class="headerlink" href="#maxthreadsperchild" title="Permanent link">#</a></h3>
+<p>Specifies the maximum number of connection threads that exist for each server thread under load. Must be greater than <code>IdleThreadsPerChild</code>.</p>
+<p>Note that under normal circumstances, only the amount of IdleThreadsPerChild threads will be used--up to MaxThreadsPerChild threads will be utilized to decrease the overall size of the connection backlog on each server thread to improve client performance.</p>
+<p>There are four server threads: IPv4, IPv4 w/ TLS, IPv6, and IPv6 w/ TLS.</p>
+<p>Default: <code>60</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxThreadsPerChild&gt;</span><span class="w"> </span>60<span class="w"> </span><span class="nt">&lt;/MaxThreadsPerChild&gt;</span>
+</code></pre></div>
+
+<h3 id="maxfilecacheentries">MaxFileCacheEntries<a class="headerlink" href="#maxfilecacheentries" title="Permanent link">#</a></h3>
+<p>Specifies the maximum number of static file entries retained in the thread-safe in-memory cache. Set to <code>0</code> to disable in-memory file caching.</p>
+<p>Default: <code>1024</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxFileCacheEntries&gt;</span><span class="w"> </span>1024<span class="w"> </span><span class="nt">&lt;/MaxFileCacheEntries&gt;</span>
+</code></pre></div>
+
+<h3 id="maxcacheablefilesize">MaxCacheableFileSize<a class="headerlink" href="#maxcacheablefilesize" title="Permanent link">#</a></h3>
+<p>Specifies the maximum size of an individual static file (in bytes) eligible for in-memory caching. Files exceeding this threshold are served directly from disk via chunked streaming.</p>
+<p>Default: <code>1048576</code> (1 MiB)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxCacheableFileSize&gt;</span><span class="w"> </span>1048576<span class="w"> </span><span class="nt">&lt;/MaxCacheableFileSize&gt;</span>
+</code></pre></div>
+
+<h3 id="maxfilecachetotalsize">MaxFileCacheTotalSize<a class="headerlink" href="#maxfilecachetotalsize" title="Permanent link">#</a></h3>
+<p>Specifies the maximum total memory footprint (in bytes) allocated for all cached static file payloads across the server.</p>
+<p>Default: <code>33554432</code> (32 MiB)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;MaxFileCacheTotalSize&gt;</span><span class="w"> </span>33554432<span class="w"> </span><span class="nt">&lt;/MaxFileCacheTotalSize&gt;</span>
+</code></pre></div>
+
+<h3 id="filecacherevalidationinterval">FileCacheRevalidationInterval<a class="headerlink" href="#filecacherevalidationinterval" title="Permanent link">#</a></h3>
+<p>Specifies the minimum duration (in milliseconds) between filesystem <code>stat</code> queries for a cached entry to detect file modifications or permission updates on disk.</p>
+<p>Default: <code>1000</code> (1 second)</p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;FileCacheRevalidationInterval&gt;</span><span class="w"> </span>1000<span class="w"> </span><span class="nt">&lt;/FileCacheRevalidationInterval&gt;</span>
+</code></pre></div>
+
+<h3 id="showwelcomebanner">ShowWelcomeBanner<a class="headerlink" href="#showwelcomebanner" title="Permanent link">#</a></h3>
+<p>Whether or not to print the welcome banner on startup (true/false).</p>
+<p>Default: <code>true</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;ShowWelcomeBanner&gt;</span><span class="w"> </span>true<span class="w"> </span><span class="nt">&lt;/ShowWelcomeBanner&gt;</span>
+</code></pre></div>
+
+<h3 id="showdonationbanner">ShowDonationBanner<a class="headerlink" href="#showdonationbanner" title="Permanent link">#</a></h3>
+<p>Whether or not to print the optional donation banner on startup (true/false).</p>
+<p>Default: <code>true</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;ShowDonationBanner&gt;</span><span class="w"> </span>true<span class="w"> </span><span class="nt">&lt;/ShowDonationBanner&gt;</span>
+</code></pre></div>
+
+<h3 id="showprivilegedeescalationmessage">ShowPrivilegeDeescalationMessage<a class="headerlink" href="#showprivilegedeescalationmessage" title="Permanent link">#</a></h3>
+<p>Whether or not to print the privilege deescalation notice to the console upon dropping root privileges after binding privileged ports (true/false).</p>
+<p>Default: <code>true</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;ShowPrivilegeDeescalationMessage&gt;</span><span class="w"> </span>true<span class="w"> </span><span class="nt">&lt;/ShowPrivilegeDeescalationMessage&gt;</span>
+</code></pre></div>
+
+<h3 id="startupchecklatestrelease">StartupCheckLatestRelease<a class="headerlink" href="#startupchecklatestrelease" title="Permanent link">#</a></h3>
+<p>Whether or not to check for a new version on startup (true/false).</p>
+<p>Disabling this often will improve startup speed, but it is recommended to leave this on unless you know what you're doing.</p>
+<p>Default: <code>true</code></p>
+<p>Example:</p>
+<div class="codehilite"><pre><span></span><code><span class="nt">&lt;StartupCheckLatestRelease&gt;</span><span class="w"> </span>true<span class="w"> </span><span class="nt">&lt;/StartupCheckLatestRelease&gt;</span>
+</code></pre></div>
+            </main>
+        </div>
+        <footer>
+            <div class="footer-inner">
+                <p><a href="../">Mercury home</a> &middot; <a href="https://github.com/travis-heavener/mercury/blob/main/CONFIG.md">View CONFIG.md on GitHub</a></p>
+                <!-- Explain traffic analytics and offer browser-specific opt-out -->
+                <p class="analytics-notice">
+                    This site uses <a href="https://vercel.com/docs/analytics/privacy-policy" target="_blank" rel="noopener">Vercel Web Analytics</a> to measure traffic without analytics cookies.
+                    Your choice is saved in this browser and applies to future page loads; clearing site data resets it.
+                    <span id="analytics-status" role="status"></span>
+                    <button id="analytics-toggle" class="analytics-toggle" type="button" hidden></button>
+                </p>
+            </div>
+        </footer>
+    </body>
+</html>

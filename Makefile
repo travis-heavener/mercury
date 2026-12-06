@@ -97,13 +97,13 @@ linux: check_libs $(TARGET_LINUX)
 windows: check_win_libs $(TARGET_WIN)
 
 check_libs:
-	@./build_tools/validate_libs.sh --q
+	@./build_tools/build/validate_libs.sh --q
 
 check_win_libs: check_libs
-	@./build_tools/validate_libs.sh --q --windows
+	@./build_tools/build/validate_libs.sh --q --windows
 
 clean:
-	@./build_tools/clean.sh
+	@./build_tools/build/clean.sh
 
 clean_build:
 	@rm -rf build bin/mercury bin/mercury-musl bin/mercury.exe
@@ -158,26 +158,26 @@ libs: lib_deps
 libs_no_deps: lib_brotli lib_openssl lib_zlib lib_pugixml lib_zstd
 
 lib_deps:
-	@./build_tools/install_deps.sh
+	@./build_tools/build/install_deps.sh
 
 lib_brotli:
-	@./build_tools/lib_brotli.sh
+	@./build_tools/build/lib_brotli.sh
 
 lib_openssl:
-	@./build_tools/lib_openssl.sh
+	@./build_tools/build/lib_openssl.sh
 
 lib_zlib:
-	@./build_tools/lib_zlib.sh
+	@./build_tools/build/lib_zlib.sh
 
 lib_pugixml:
-	@./build_tools/lib_pugixml.sh
+	@./build_tools/build/lib_pugixml.sh
 
 lib_zstd:
-	@./build_tools/lib_zstd.sh
+	@./build_tools/build/lib_zstd.sh
 
 release:
-	@./build_tools/validate_libs.sh --q
-	@./build_tools/release.sh $(if $(filter 1,$(SKIP_BUILD)$(NO_BUILD)),--no-build,)
+	@./build_tools/build/validate_libs.sh --q
+	@./build_tools/release/release.sh $(if $(filter 1,$(SKIP_BUILD)$(NO_BUILD)),--no-build,)
 
 # Runs tests against various Docker images
 docker_tests:

@@ -6,12 +6,12 @@ This document outlines the standard operational workflows, build systems, debugg
 
 ## 1. Prerequisites & Environment Setup
 
-Mercury is developed primarily on Linux (Ubuntu, Debian, Fedora, Arch). Windows builds are produced via MinGW-w64 cross-compilation from Linux.
+Mercury is developed primarily on Linux (Ubuntu, Debian, Fedora, Arch). Linux builds use the host architecture and libc (glibc or musl). Windows builds cross-compile from Linux using MinGW-w64 on x86_64 or LLVM-MinGW on ARM64.
 
 ### Required Packages
 - **Build Tools**: `g++` (v11+ with C++20 support) or `clang++`, `make`, `nasm`, `ccache`.
-- **Windows Cross-Compiler**: `mingw-w64` (`x86_64-w64-mingw32-g++` and `x86_64-w64-mingw32-windres`).
-- **Runtime & CGI**: `php-cgi` (must be on `$PATH`).
+- **Windows Cross-Compiler**: MinGW-w64 for x64; LLVM-MinGW for ARM64. On ARM64 or musl hosts, `make all` selects Linux only when the matching Windows compiler is unavailable.
+- **Runtime & CGI**: `php-cgi` on `$PATH` and PHP-FPM for the full Linux suite; Windows tests use the PHP installation configured by `conf/setup_php.ps1`.
 - **Python Test Suite**: Python 3.10+ with `brotli`, `zstandard`, and `psutil`:
   ```bash
   pip install brotli zstandard psutil
@@ -21,12 +21,11 @@ Mercury is developed primarily on Linux (Ubuntu, Debian, Fedora, Arch). Windows 
 ### Initializing Environment
 To bootstrap a clean development environment with all static library dependencies:
 ```bash
-make clean      # Clean previous build artifacts
-make lib_deps   # Install distro build dependencies via build_tools/install_deps.sh
-make libs -j    # Build static third-party libraries (OpenSSL, Brotli, Zstd, Zlib, PugiXML)
+make lib_deps   # Install distro build dependencies via build_tools/build/install_deps.sh
+make libs       # Build static third-party libraries (OpenSSL, Brotli, Zstd, Zlib, PugiXML)
 ```
 > [!NOTE]
-> If developing strictly for Linux, you can pass `LINUX_ONLY=1 make libs -j` to bypass building Windows library dependencies.
+> If developing strictly for Linux, you can pass `LINUX_ONLY=1 make libs` to bypass building Windows library dependencies.
 
 ---
 
@@ -36,13 +35,14 @@ The project uses a root [`Makefile`](../Makefile) with strict compiler warnings 
 
 | Target / Command | Description | Artifacts |
 |---|---|---|
-| `make linux` | Builds optimized Linux executable | `bin/mercury` |
+| `make linux` | Builds optimized Linux executable | `bin/mercury` (glibc) or `bin/mercury-musl` (musl) |
 | `make windows` | Cross-compiles Windows executable with icon resource | `bin/mercury.exe` |
-| `make all` | Builds both Linux and Windows targets | `bin/mercury`, `bin/mercury.exe` |
+| `make all` | Builds native Linux and, when selected, Windows | `bin/mercury`, `bin/mercury.exe` |
 | `DEBUG=1 make -j$(nproc) -B` | Builds in debug mode (`-g -O0`) | `bin/mercury` |
 | `CXX=clang++ make linux` | Builds Linux target using Clang | `bin/mercury` |
-| `make cert` | Generates 365-day self-signed TLS 1.3 keypair | `conf/ssl/cert.pem`, `conf/ssl/key.pem` |
-| `make clean` | Removes build artifacts, object files, and logs | `bin/`, `tmp/`, `logs/` |
+| `make cert` | Overwrites protected TLS files; requires authorization | `conf/ssl/cert.pem`, `conf/ssl/key.pem` |
+| `make clean_build` | Removes build artifacts | `build/`, `bin/mercury*` |
+| `make clean` | Destructively resets local configs and removes certificates, libraries, and outputs; requires authorization | Multiple directories |
 | `make docker_tests` | Executes test suite across multiple Docker container distros | Multi-distro verification |
 
 ### Debug Builds
@@ -92,7 +92,7 @@ When running interactively in a terminal, Mercury exposes a command-line interfa
 Compile with debug symbols and run under `gdb`:
 ```bash
 DEBUG=1 make -B linux
-gdb --args ./bin/mercury conf/mercury.conf
+gdb --args ./bin/mercury -c /path/to/test.conf
 ```
 
 Useful GDB breakpoints:
@@ -119,10 +119,8 @@ Mercury maintains two dedicated log files in `logs/`:
 The test harness runs both JSON-defined functional tests and raw-socket protocol regression tests:
 
 ```bash
-# 1. Ensure test certificates are generated
-make cert
-
-# 2. Run the full test suite
+# Use existing test certificates or explicitly authorized temporary fixtures
+# Run the full test suite
 python3 tests/run.py
 ```
 
@@ -132,23 +130,19 @@ See [`agents/TESTING.md`](TESTING.md) for complete details on authoring test cas
 
 ## 6. Performance Benchmarking Workflow
 
-Run `.github/workflows/benchmark.yml` manually through Actions → Performance Benchmark. `release_tag` accepts a published `vX.Y.Z` tag, `latest` (newest published release including prereleases), or `build`. The workflow resolves the release once so Linux and Windows use the same target. Both jobs use Python 3.12 and `psutil`, acquire native server binaries, initialize the ignored MIME runtime config, and run benchmark regression checks before measurements.
+Run `.github/workflows/benchmark.yml` manually through Actions → Performance Benchmark. The `release_tag` input selects a published release, `latest`, or `build`; source builds reuse a suitable tested build when available or invoke the build workflow.
 
-For `build`, a separate Ubuntu 22.04 job builds both Linux and Windows executables using the repository's existing MinGW cross-compilation toolchain and shares them with both benchmark jobs. Native Windows does not run the Linux-oriented Makefile. Release runs skip compilation.
+Jobs cover Linux glibc and Alpine musl on x86_64 and ARM64, plus Windows x64 and ARM64. Windows ARM64 comparisons use emulated Apache and Nginx; reports identify the architecture, libc, and emulation. Compare servers within the same job rather than comparing raw CI throughput between hosts or load generators. Each job publishes a summary and diagnostic artifacts; the aggregation job collects available results.
 
-`trials`, `duration`, and `servers` are validated before provisioning benchmark hosts. Inputs reach shell commands through environment variables. Linux prefers `wrk`; Windows falls back to Python unless an external tool is available. Throughput from different generators should not be compared across platforms.
+With `create_pr=true`, successful Linux glibc x86_64 and Windows x64 jobs update the README performance section and the marked website chart together. A run on `main` opens a PR; a run on another branch pushes a commit to that branch. The production website deploys after the website change reaches `main` and the deployment workflow succeeds. Other platform results remain in workflow summaries and artifacts.
 
-The runner derives threaded worker limits from client concurrency (60 workers for the default 50 clients), and records the limit in JSON and Markdown. Native regression checks exercise 50 persistent clients before benchmark trials. Benchmark HTML uses LF line endings on both platforms.
+`build_tools/benchmark/update_benchmark_readme.py` generates the chart between `benchmark-summary` markers in `website/index.html`. Preserve those markers and its `benchmark-platform`, `benchmark-group`, `benchmark-row`, and `benchmark-fill` classes, which the page styles and animates. Do not embed changing benchmark numbers in copy outside the generated region without an update mechanism.
 
-Each platform publishes its Markdown table to the step summary and uploads JSON, startup/error logs, and generated configs. Diagnostic uploads run after failures too. If a startup check fails, inspect `<server>_startup.log` in the platform result artifact. Missing `conf/mimes.conf` is repaired from tracked defaults without replacing an existing file.
-
-With `create_pr=true`, the PR job explicitly checks that release resolution and both benchmark jobs succeeded, and that the run was not cancelled. An expected skip of the optional source-build job does not block successful release results. A failed, skipped, or cancelled benchmark prevents all PR-job steps from running. Dispatch from a branch for PR creation; that selected branch is the PR base. The aggregation job downloads both reports, replaces only README's Performance section, checks tracked-file scope, and pushes a unique run-specific branch without force-pushing. It uses the configured Mercury App token when available, otherwise the workflow token. Repository settings must permit Actions to create pull requests when using the workflow token. `version.txt` and `CHANGELOG.md` are not updated.
-
-For local runs and measurement caveats, see [TESTING.md](TESTING.md#7-performance-benchmark-suite-build_toolsbenchmarkpy).
+For local runs and measurement caveats, see [TESTING.md](TESTING.md#7-performance-benchmark-suite-build_toolsbenchmarkbenchmarkpy).
 
 ```bash
-python3 build_tools/benchmark.py --servers mercury --trials 3 --duration 5
-python3 build_tools/benchmark.py --output-format markdown,json --output results.md
+python3 build_tools/benchmark/benchmark.py --servers mercury --trials 3 --duration 5
+python3 build_tools/benchmark/benchmark.py --output-format markdown,json --output results.md
 python3 -m unittest discover -s tests -p test_benchmark.py -v
 ```
 
@@ -158,7 +152,7 @@ Mercury maintains strict version alignment across files.
 
 ### Version Synchronization Rule
 When cutting a new release or preparing version bumps:
-1. `version.txt` must contain the exact string `Mercury vX.Y.Z` without a trailing newline.
+1. `version.txt` must contain the exact string `Mercury vX.Y.Z` on its first line.
 2. `CHANGELOG.md` must have a corresponding top header `## [X.Y.Z] - YYYY-MM-DD`.
 3. The CI workflow `.github/workflows/compare-changelog-version.yml` validates this equivalence:
    ```bash
@@ -168,10 +162,27 @@ When cutting a new release or preparing version bumps:
    ```
 
 ### Release Pipeline
-- Releases are automated via GitHub Actions (`.github/workflows/release-maker.yml`).
-- Dispatching "Make Release" on `main` packages cached Linux and Windows binaries, generates release notes using `build_tools/release_readme_maker.py`, and publishes artifacts to GitHub and the Mercury release website.
+- Releases are automated via GitHub Actions (`.github/workflows/release.yml`).
+- Dispatching "Make Release" on `main` reuses retained artifacts from a successful tested build of the exact commit, or invokes a fresh build and tests, then packages Linux glibc/musl and Windows binaries for x86_64 and ARM64, generates release notes using `build_tools/release/release_readme_maker.py`, and publishes artifacts to GitHub and the Mercury release website.
 
 ---
+
+## Website & Documentation
+
+The landing page is maintained in `website/index.html`, `website/index.css`, and `website/index.js`; shared analytics and its browser-specific opt-out live in `website/analytics.js`. Preserve keyboard accessibility, semantic controls, and reduced-motion support. Fonts are self-hosted under `website/fonts/` with their license.
+
+`CONFIG.md` and `build_tools/docs/docs_template.html` are sources for the generated `website/docs/index.html`; do not edit generated HTML by hand. The generator uses the grouped table of contents to order the rendered settings while retaining unlisted sections. Docs-specific styling and navigation live in `website/docs/index.css` and `website/docs/index.js`.
+
+Install the dependencies from `build_tools/docs/docs-requirements.txt`, then run:
+
+```bash
+python3 build_tools/docs/make_docs.py
+python3 -m unittest discover -s tests -p test_make_docs.py
+node tests/test_docs_navigation.js
+node tests/test_website_analytics.js
+```
+
+Generating the page overwrites the tracked `website/docs/index.html`; inspect existing changes before running it. `.github/workflows/website-deploy.yml` regenerates, validates, and minifies the site, then deploys on qualifying pushes to `main`.
 
 ## 8. Crucial Guidelines & Gotchas for AI Agents
 

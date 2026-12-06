@@ -5,24 +5,6 @@
 const urlPrefix = "https://github.com/travis-heavener/mercury/releases/tag/";
 const downloadPrefix = "https://github.com/travis-heavener/mercury/releases/download/";
 const MAX_DISPLAYED_RELEASES = 5;
-const ANALYTICS_OPT_OUT_KEY = "mercury-analytics-opt-out";
-
-// Load analytics only when browser preference permits it
-let analyticsEnabled = false;
-let analyticsStorageAvailable = true;
-try {
-    analyticsEnabled = localStorage.getItem(ANALYTICS_OPT_OUT_KEY) !== "1";
-} catch {
-    analyticsStorageAvailable = false;
-}
-
-if (analyticsEnabled) {
-    const pAnalytics = document.createElement("script");
-    pAnalytics.src = "/_vercel/insights/script.js";
-    pAnalytics.defer = true;
-    document.head.appendChild(pAnalytics);
-}
-
 // Used to cache agent markdown content
 let cachedAgentText = "";
 let cachedReleases = [];
@@ -30,27 +12,8 @@ let latestPlatform = "windows";
 
 // Initialize DOM bindings on document ready
 document.addEventListener("DOMContentLoaded", () => {
-    // Bind analytics preference control
-    const pAnalyticsStatus = document.getElementById("analytics-status");
-    const pAnalyticsToggle = document.getElementById("analytics-toggle");
-    if (pAnalyticsStatus && pAnalyticsToggle) {
-        if (!analyticsStorageAvailable) {
-            pAnalyticsStatus.textContent = "Analytics is disabled because browser storage is unavailable.";
-        } else {
-            pAnalyticsStatus.textContent = analyticsEnabled ? "Analytics is enabled." : "Analytics is disabled.";
-            pAnalyticsToggle.textContent = analyticsEnabled ? "Disable analytics" : "Enable analytics";
-            pAnalyticsToggle.hidden = false;
-            pAnalyticsToggle.addEventListener("click", () => {
-                try {
-                    if (analyticsEnabled) localStorage.setItem(ANALYTICS_OPT_OUT_KEY, "1");
-                    else localStorage.removeItem(ANALYTICS_OPT_OUT_KEY);
-                    window.location.reload();
-                } catch {
-                    showToast("Unable to save analytics preference");
-                }
-            });
-        }
-    }
+    // Animate content as it enters view when motion is permitted
+    initScrollEffects();
 
     // Fetch release catalogue
     fetch("releases.json")
@@ -69,7 +32,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     for (const id of ["windows-arch", "linux-platform"]) {
-        document.getElementById(id)?.addEventListener("change", () => handleReleaseJSON(cachedReleases));
+        document.getElementById(id)?.addEventListener("change", () => {
+            handleReleaseJSON(cachedReleases);
+            const table = document.getElementById(id === "windows-arch" ? "downloads-windows-table" : "downloads-linux-table");
+            const count = table?.querySelectorAll(".asset-link").length ?? 0;
+            announceDownloads(`${id === "windows-arch" ? "Windows" : "Linux"} releases updated: ${count} available.`);
+        });
     }
     // Select detected operating system and bind platform buttons
     const ua = navigator.userAgent || "";
@@ -78,10 +46,31 @@ document.addEventListener("DOMContentLoaded", () => {
         (platformName.startsWith("linux") || /linux/i.test(ua))) {
         latestPlatform = "linux";
     }
+    // Match initial quickstart command to detected download platform
+    const quickstartPlatform = document.getElementById(`quickstart-${latestPlatform}`);
+    if (quickstartPlatform) quickstartPlatform.checked = true;
+    // Enable command copy controls when JavaScript is available
+    for (const button of document.querySelectorAll(".quickstart-copy")) {
+        button.hidden = false;
+        button.addEventListener("click", async () => {
+            if (!navigator.clipboard?.writeText) {
+                showToast("Clipboard access unavailable");
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(button.parentElement.querySelector("code").textContent);
+                showToast("Command copied to clipboard");
+            } catch {
+                showToast("Failed to copy command");
+            }
+        });
+    }
     for (const button of document.querySelectorAll(".latest-platform")) {
         button.addEventListener("click", () => {
             latestPlatform = button.dataset.platform;
             updateLatestDownloads();
+            const count = document.querySelectorAll("#latest-downloads .latest-download-link").length;
+            announceDownloads(`${button.textContent.trim()} downloads updated: ${count} available.`);
         });
     }
     updateLatestDownloads();
@@ -89,11 +78,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // Bind navigation anchors to switch distro delivery mode
     bindNavAnchors();
 
-    // Bind agent markdown copy buttons
-    const pAgentButtons = document.querySelectorAll("#copy-agent-btn, #hero-copy-agent-btn");
-    for (let i = 0; i < pAgentButtons.length; ++i) {
-        pAgentButtons[i].addEventListener("click", handleAgentCopyClick);
-    }
+    // Bind agent markdown copy button
+    const pAgentButton = document.getElementById("hero-copy-agent-btn");
+    if (pAgentButton) pAgentButton.addEventListener("click", handleAgentCopyClick);
 
     // Handle initial URL hash navigation on load
     handleHashNavigation();
@@ -103,6 +90,40 @@ document.addEventListener("DOMContentLoaded", () => {
     const pYearElem = document.getElementById("current-year");
     if (pYearElem) pYearElem.textContent = (new Date()).getFullYear().toString();
 });
+
+// Announce download changes without moving keyboard focus
+const announceDownloads = (message) => {
+    const status = document.getElementById("download-status");
+    if (status) status.textContent = message;
+};
+
+// Reveal sections and benchmark bars once as they enter the viewport
+const initScrollEffects = () => {
+    if (!("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const items = document.querySelectorAll(".features-heading, .feature-card, #latest-release-div, .download-table-wrapper, .compat-footnote");
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.remove("reveal-pending");
+            entry.target.classList.add("reveal-visible");
+            observer.unobserve(entry.target);
+        }
+    }, { threshold: 0, rootMargin: "0px 0px -32px 0px" });
+    for (const item of items) {
+        item.classList.add("reveal-pending");
+        observer.observe(item);
+    }
+
+    const barObserver = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add("bars-visible");
+            barObserver.unobserve(entry.target);
+        }
+    }, { threshold: 0 });
+    for (const group of document.querySelectorAll(".benchmark-group")) barObserver.observe(group);
+};
 
 // Used to switch Linux delivery mode and optionally scroll to target
 const setDistroMode = (mode, targetId) => {
@@ -244,9 +265,10 @@ const createHashButton = (hash, label) => {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "hash-copy";
-    button.textContent = `${hash.slice(0, 6)}…${hash.slice(-6)} ⧉`;
+    const shortHash = `${hash.slice(0, 6)}…${hash.slice(-6)} ⧉`;
+    button.textContent = shortHash;
     button.setAttribute("data-full-hash", hash);
-    button.setAttribute("aria-label", `Copy SHA-256 for ${label}`);
+    button.setAttribute("aria-label", `${shortHash} Copy SHA-256 for ${label}`);
     button.title = "Copy SHA-256 hash";
     button.addEventListener("click", handleHashClick);
     return button;

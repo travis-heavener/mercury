@@ -10,12 +10,12 @@ Mercury is an HTTP/1.1 (with backward-compatible HTTP/1.0 and HTTP/0.9 support) 
 
 ### Core Stack
 - **Language**: C++20 (`-std=c++20`), compiled with `-Wall -Wextra -Werror`.
-- **Compilers**: GCC (`g++`) and Clang (`clang++`) on Linux; MinGW-w64 (`x86_64-w64-mingw32-g++`) for Windows cross-compilation.
+- **Compilers**: GCC (`g++`) and Clang (`clang++`) on Linux; MinGW-w64 for Windows x64 and LLVM-MinGW for Windows ARM64 cross-compilation; native Linux builds target host architecture and libc.
 - **Crypto & TLS**: OpenSSL 3.x / 4.x (TLS 1.3 support, certificate and key management).
 - **Compression**: Brotli (`libbrotlienc`, `libbrotlicommon`), Zstandard (`libzstd`), and zlib (`libz`, supporting gzip and deflate).
 - **Configuration Parsing**: PugiXML (`libs/pugixml`) for XML-based server configurations.
-- **Dynamic Content**: Fast CGI execution engine supporting PHP via `php-cgi`.
-- **Binary Packaging**: Self-contained, statically linked executables with linker dead-code elimination and symbol stripping.
+- **Dynamic Content**: FastCGI via PHP-FPM on Linux or `php-cgi` on Windows, plus legacy CGI.
+- **Binary Packaging**: Release builds bundle static third-party libraries. Linux glibc binaries still depend on the system glibc; musl and Windows have their own release variants.
 
 ---
 
@@ -46,7 +46,7 @@ src/
 │   │   └── tls.hpp / tls.cpp           # OpenSSL TLS context initialization and configuration
 │   ├── telemetry/            # Server metrics and update checks
 │   │   ├── stats.hpp / stats.cpp       # Traffic counters, status breakdown, active worker stats
-│   │   └── version_checker.hpp / version_checker.cpp # Background startup check for updates
+│   │   └── version_checker.hpp / version_checker.cpp # Optional startup check for updates
 │   ├── streams/              # Transfer encoding and compression streams
 │   │   ├── body_stream.hpp / body_stream.cpp # Chunked transfer encoding and body streaming
 │   │   └── compressor_stream.hpp / compressor_stream.cpp # Compression streams (Brotli, Zstd, Gzip, Deflate)
@@ -62,15 +62,16 @@ src/
 │       └── process.hpp / process.cpp # Pipe creation, fork/exec or CreateProcess for php-cgi
 ├── io/                       # File system abstraction
 │   ├── file.hpp / file.cpp   # File stat, metadata, and memory-buffered read access
-│   └── file_tools.hpp / file_tools.cpp # Path normalization, directory indexing, traversal guards
+│   ├── file_tools.hpp / file_tools.cpp # Path normalization, directory indexing, traversal guards
+│   └── file_cache.hpp / file_cache.cpp # Static file cache
 ├── logs/                     # Thread-safe logging subsystem
 │   ├── logger.hpp / logger.cpp # Access and error log streams, IP masking / hashing
-├── res/                      # Windows resource definitions (icon, manifest)
+├── res/                      # Windows icon resource
 └── util/                     # Utilities and helpers
-    ├── cli.hpp / cli.cpp     # Interactive server terminal commands (pwd, status, ping, phpinit)
-    ├── thread_pool.hpp / thread_pool.cpp # Fixed-size worker pool with work queue
-    ├── string_tools.hpp / string_tools.cpp # Case conversion, trimming, URL decoding, token splitting
-    └── toolbox.hpp / toolbox.cpp # Memory usage inspection, system time, hex utilities
+    ├── cli/                  # Interactive console commands
+    ├── metrics/              # Metrics exporter
+    ├── system/               # Privileges, rate limiter, and thread pool
+    └── tools/                # String and platform utilities
 ```
 
 ---
@@ -109,6 +110,7 @@ flowchart TD
 2. **Configuration Loading**:
    - `conf::loadConfig()` parses `conf/mercury.conf` using `pugi::xml_document`. Defaults are substituted if optional nodes are omitted.
    - MIME types are loaded from `conf/mimes.conf` into an in-memory map `conf::MIMES`.
+   - If enabled, the startup version check requests the latest version over verified HTTPS before starting listeners. This outbound request is distinct from the server's local metrics.
 3. **Listener Instantiation**:
    - Up to four `http::Server` / `http::ServerV6` instances are created based on configuration:
      - IPv4 HTTP (default port 8080 or 80)
@@ -118,7 +120,7 @@ flowchart TD
    - Each calls `init()`, configuring socket options (`SO_REUSEADDR`, `TCP_NODELAY`, Linux `SO_REUSEPORT`) and setting up OpenSSL contexts (`SSL_CTX`).
 4. **Accept & Concurrency Model**:
    - Every active listener runs `acceptLoop()` in its own `std::thread`.
-   - `acceptConnection()` uses `select()` with a 1-second timeout to check for incoming connections, permitting clean exit when `isExiting` is set.
+   - `acceptConnection()` uses `select()` with a 250 ms timeout to check for incoming connections, permitting clean exit when `isExiting` is set.
    - Accepted sockets are registered via `trackClient()` under `clientsMutex` before dispatching to the `ThreadPool`.
 5. **Connection Processing (`handleReqs`)**:
    - TLS handshake is performed per-connection if enabled (`SSL_accept`).
@@ -137,7 +139,7 @@ flowchart TD
 
 ### Framing & Boundary Protections
 - **Header Size Limits**: Mercury strictly limits headers to 64 KiB (`maxHeaderBytes = 64 * 1024`). Requests exceeding this are rejected with **431 Request Header Fields Too Large**.
-- **Request Line Limits**: Configurable via `conf::MAX_REQUEST_LINE_LENGTH` (default 8 KiB). Exceeded lengths return **414 URI Too Long**.
+- **Request Line Limits**: Configurable via `conf::MAX_REQUEST_LINE_LENGTH` (default 4096 bytes). Exceeded lengths return **414 URI Too Long**.
 - **Framing Ambiguities**:
   - Duplicate `Content-Length`, negative values, or values that overflow return **400 Bad Request**.
   - `Transfer-Encoding` in incoming client requests is rejected with **400 Bad Request** to avoid request smuggling, while Mercury supports chunked encoding for responses.
@@ -205,12 +207,12 @@ When `<EnableFastCGI> on </EnableFastCGI>` is set, requests for `.php` files are
 - **Cross-Platform Socket Transport (`client.hpp`)**:
   - **Linux**: Supports high-performance UNIX domain sockets (`AF_UNIX`) and TCP loopback sockets (`AF_INET`/`AF_INET6`).
   - **Windows**: Supports TCP loopback sockets with `TCP_NODELAY`.
-- **Zero-Configuration Detection**:
-  - When configured as `"auto"`, automatically scans `/run/php/` and `/run/php-fpm/` on Linux, sorting candidates by PHP semantic version tuple descending to connect to the latest installed PHP version (e.g. `php8.4-fpm.sock` > `php8.3-fpm.sock`).
+- **Automatic Backend**:
+  - Linux auto mode starts a private PHP-FPM pool. On Windows, Mercury reuses an existing local listener or starts `php-cgi -b`; explicitly configured endpoints are externally managed.
 - **Zero-Disk Streaming (`MemoryStream`)**:
   - Eliminates all temporary disk files in `tmp/`.
-  - HTTP request bodies are streamed directly from client socket buffers into `FCGI_STDIN` records.
-  - Demuxes FastCGI `FCGI_STDOUT` records directly into memory, parses CGI status/headers, and returns a `Response` backed by an in-memory stream.
+  - The parsed request body is sent as `FCGI_STDIN` records.
+  - FastCGI stdout is buffered within configured limits, parsed for CGI status/headers, and returned in an in-memory response stream.
 - **Resilience & Timeouts**:
   - FastCGI socket connect, write, and response reading are bounded by `conf::FASTCGI_TIMEOUT` via `poll()` / `WSAPoll()`.
   - Stalls return **504 Gateway Timeout**; backend connection failures return **502 Bad Gateway**.
@@ -232,7 +234,7 @@ If FastCGI is disabled but `<EnablePHPCGI> on </EnablePHPCGI>` is enabled:
 ## 7. Security Architecture & Threat Mitigations
 
 1. **Path Traversal Mitigation**:
-   - All incoming paths are normalized via `std::filesystem::weakly_canonical` and sanitized to prevent directory traversal attacks (e.g., `../`, `%2e%2e/`, `//`, `\`).
+   - Incoming paths are normalized and canonicalized with containment checks to prevent traversal and symlink escapes.
    - `request.isInDocumentRoot()` asserts that resolved canonical paths remain strictly within `conf::DOCUMENT_ROOT`.
 2. **Header Injection Prevention**:
    - Header values (such as in `Location` redirects or modified response headers) are stripped or rejected if they contain unescaped CRLF (`\r\n`) sequences.
@@ -244,5 +246,5 @@ If FastCGI is disabled but `<EnablePHPCGI> on </EnablePHPCGI>` is enabled:
      - `CLIENT_SEC_MASKED`: Masked for all clients.
      - `CLIENT_SEC_HASHED`: Salted SHA-256 hash for all clients.
 4. **Denial of Service (DoS) Bounds**:
-   - Hard limits on request lines (8 KiB), headers (64 KiB), request bodies (`MAX_REQUEST_BODY`), and worker thread pool queues prevent unbounded memory allocation.
+   - Configurable request-line limits (default 4096 bytes), headers (64 KiB), request bodies (`MAX_REQUEST_BODY`), and worker thread pool queues prevent unbounded memory allocation.
 

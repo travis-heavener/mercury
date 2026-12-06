@@ -19,7 +19,7 @@ on:
         default: "10"
         type: string
       create_pr:
-        description: "Commit README.md results directly (or open a PR if on main)"
+        description: "Update README and website results (or open a PR if on main)"
         required: false
         default: false
         type: boolean
@@ -164,7 +164,7 @@ jobs:
           if [ "$RELEASE_TAG" = build ]; then
               cp "source-binaries/$BINARY" "prepared/$BINARY"
           else
-              archive=$(python3 build_tools/benchmark_target.py "$TARGET" --version "$RELEASE_TAG")
+              archive=$(python3 build_tools/benchmark/benchmark_target.py "$TARGET" --version "$RELEASE_TAG")
               gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' > release-assets.txt
               if ! grep -Fxq "$archive" release-assets.txt; then
                   printf '%s\n' "Archive unavailable: $archive" | tee prepared/unavailable.txt
@@ -185,7 +185,7 @@ jobs:
               fi
               cp "${binaries[0]}" "prepared/$BINARY"
           fi
-          python3 build_tools/benchmark_target.py "$TARGET" --verify "prepared/$BINARY"
+          python3 build_tools/benchmark/benchmark_target.py "$TARGET" --verify "prepared/$BINARY"
           chmod +x "prepared/$BINARY"
       - uses: actions/upload-artifact@v7
         with:
@@ -243,7 +243,7 @@ jobs:
           fi
 
           # Generate worker limits from client concurrency inside runner
-          python -u build_tools/benchmark.py \
+          python -u build_tools/benchmark/benchmark.py \
               --servers "$BENCH_SERVERS" \
               --trials "$BENCH_TRIALS" \
               --duration "$BENCH_DURATION" \
@@ -335,7 +335,7 @@ jobs:
           fi
 
           # Generate worker limits from client concurrency inside runner
-          python -u build_tools/benchmark.py \
+          python -u build_tools/benchmark/benchmark.py \
               --servers "$BENCH_SERVERS" \
               --trials "$BENCH_TRIALS" \
               --duration "$BENCH_DURATION" \
@@ -415,7 +415,7 @@ jobs:
             alpine:3.24.4 sh -eu -c '
               apk add --no-cache apache2 nginx py3-psutil python3 su-exec
               adduser -D -u "$BENCH_UID" benchmark
-              exec su-exec benchmark python3 -u build_tools/benchmark.py \
+              exec su-exec benchmark python3 -u build_tools/benchmark/benchmark.py \
                 --servers "$BENCH_SERVERS" --trials "$BENCH_TRIALS" \
                 --duration "$BENCH_DURATION" --mercury-path bin/mercury-musl \
                 --mercury-version "$BENCH_VERSION" --output-format markdown,json \
@@ -506,7 +506,7 @@ jobs:
               '--output', 'windows-results.md'
           )
 
-          python -u build_tools/benchmark.py @benchmarkArgs
+          python -u build_tools/benchmark/benchmark.py @benchmarkArgs
           if ($LASTEXITCODE -ne 0) { throw 'Windows benchmark failed; see uploaded diagnostics' }
 
       - name: Publish Step Summary
@@ -580,13 +580,13 @@ jobs:
           if ($version -eq 'build') {
               $version = (Get-Content version.txt -Raw).Trim() -replace '^Mercury ', ''
           }
-          python build_tools/benchmark_windows_arm.py --servers $env:BENCH_SERVERS
+          python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS
           if ($LASTEXITCODE -ne 0) { throw 'Emulated server verification failed' }
-          python -u build_tools/benchmark.py --servers $env:BENCH_SERVERS --tool python --trials $env:BENCH_TRIALS `
+          python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool python --trials $env:BENCH_TRIALS `
             --duration $env:BENCH_DURATION --mercury-version $version `
             --output-format markdown,json --output windows-arm64-results.md
           if ($LASTEXITCODE -ne 0) { throw 'Windows ARM64 benchmark failed' }
-          python build_tools/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report windows-arm64-results.md
+          python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report windows-arm64-results.md
           if ($LASTEXITCODE -ne 0) { throw 'Benchmark report labeling failed' }
       - name: Publish Step Summary
         if: always()
@@ -709,24 +709,25 @@ jobs:
           name: windows-benchmark-results
           path: ./results/windows
 
-      # Inject tables into README.md
+      # Update README tables and matching website summary
 
-      - name: Update README.md
+      - name: Update Benchmark Results
         run: |
-          python3 build_tools/update_benchmark_readme.py \
+          python3 build_tools/benchmark/update_benchmark_readme.py \
               --linux ./results/linux \
               --windows ./results/windows \
-              --readme README.md
+              --readme README.md \
+              --website website/index.html
 
-      # Enforce strict scope: verify only README.md was modified
+      # Enforce strict scope for benchmark result changes
 
       - name: Verify Strict Scope
         run: |
           MODIFIED_FILES=$(git diff --name-only)
           echo "Modified files:"
           echo "$MODIFIED_FILES"
-          if [ -n "$MODIFIED_FILES" ] && echo "$MODIFIED_FILES" | grep -v "^README\.md$"; then
-              echo "Error: Unexpected files modified besides README.md"
+          if [ -n "$MODIFIED_FILES" ] && echo "$MODIFIED_FILES" | grep -vE '^(README\.md|website/index\.html)$'; then
+              echo "Error: Unexpected files modified outside benchmark results"
               exit 1
           fi
 
@@ -744,25 +745,25 @@ jobs:
 
           if [ "$IS_MAIN" = "true" ]; then
               git checkout -b "$PR_BRANCH"
-              git add README.md
+              git add README.md website/index.html
               if git diff --staged --quiet; then
-                  echo "No changes in README.md to commit"
+                  echo "No benchmark changes to commit"
                   echo "has_changes=false" >> $GITHUB_OUTPUT
                   echo "committed_to_branch=false" >> $GITHUB_OUTPUT
               else
-                  git commit -m "perf: update performance benchmarks in README.md"
+                  git commit -m "perf: update performance benchmarks"
                   git push origin "$PR_BRANCH"
                   echo "has_changes=true" >> $GITHUB_OUTPUT
                   echo "committed_to_branch=false" >> $GITHUB_OUTPUT
               fi
           else
-              git add README.md
+              git add README.md website/index.html
               if git diff --staged --quiet; then
-                  echo "No changes in README.md to commit"
+                  echo "No benchmark changes to commit"
                   echo "has_changes=false" >> $GITHUB_OUTPUT
                   echo "committed_to_branch=false" >> $GITHUB_OUTPUT
               else
-                  git commit -m "perf: update performance benchmarks in README.md"
+                  git commit -m "perf: update performance benchmarks"
                   git push origin "$BRANCH_NAME" || {
                       git pull --rebase origin "$BRANCH_NAME"
                       git push origin "$BRANCH_NAME"
@@ -781,11 +782,11 @@ jobs:
           BRANCH_NAME: perf/benchmark-results-${{ github.run_id }}-${{ github.run_attempt }}
           BASE_BRANCH: ${{ github.ref_name }}
         run: |
-          PR_TITLE="perf: update performance benchmarks in README.md"
+          PR_TITLE="perf: update performance benchmarks"
 
           echo "## Automated Performance Benchmark Results" > pr_body.txt
           echo "" >> pr_body.txt
-          echo "This pull request updates the performance benchmark tables in \`README.md\` following automated benchmarking on GitHub Actions." >> pr_body.txt
+          echo "This pull request updates the benchmark tables in \`README.md\` and the website summary from GitHub Actions results." >> pr_body.txt
           echo "" >> pr_body.txt
 
           if [ -f "./results/linux/linux-results.md" ]; then

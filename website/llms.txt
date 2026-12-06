@@ -55,7 +55,7 @@ Build on native x86_64 or ARM64 Linux using the host's libc and toolchain. `make
 ```bash
 git clone https://github.com/travis-heavener/mercury.git && cd mercury
 make clean                 # Clean prior artifacts
-make libs -j               # Install dependencies and build static libraries
+make libs                  # Install dependencies and build static libraries
 make linux                 # Produces bin/mercury (glibc) or bin/mercury-musl (musl)
 make all                   # Builds Linux and Windows when Windows toolchain is available
 ```

@@ -15,20 +15,18 @@
 
 ---
 
-Mercury is a lightweight, configurable HTTP web server implemented in modern C++20. Designed as an efficient alternative to heavyweight servers like Apache, it combines low memory utilization with modern protocol features, streaming compression, dynamic CGI scripting, and robust security defaults.
+Mercury is a fast, lightweight HTTP server for Windows and Linux, built with modern C++20.
 
 ## Key Features
 
-- **Blazing Fast & Low Memory**: Delivers over 114,000 req/sec with sub-millisecond (0.2 ms) p50 latency on Linux (up to 160,000+ req/sec on bare-metal), using 61–64% less memory than Apache and Nginx on Windows.
-- **First-Class Windows & Linux Parity**: Standalone executables with zero external runtime DLL dependencies. Matches Nginx throughput on Windows at roughly one-third the memory footprint (7.1 MB idle).
-- **Streaming Compression**: Dynamic, on-the-fly compression supporting **Brotli**, **Zstandard**, **Gzip**, and **Deflate** statically built-in with zero module compilation.
-- **PHP FastCGI & CGI**: Persistent FastCGI gateway communicating directly with auto-managed PHP-FPM pools (Linux) or persistent `php-cgi` (Windows), with zero disk I/O and legacy RFC 3875 CGI fallback.
-- **Interactive CLI & Rollback-Safe Updates**: Built-in interactive console for live metrics and routing inspection, paired with an automated updater (`conf/update.py`) providing atomic, rollback-safe XML config reconciliation.
-- **Protocol Support**: Full HTTP/1.1 (keep-alive, pipelining, chunked transfer encoding) with backward-compatible HTTP/1.0 and HTTP/0.9 handlers.
-- **Modern TLS**: TLS 1.3 encryption powered by OpenSSL with self-signed certificate automation.
-- **Flexible XML Configuration**: Path-based routing rules, regex URL rewrites, HTTP redirects (301/302/308), CIDR/IP access control lists, and custom status pages.
-- **Privacy First**: Zero telemetry, no external calls, and built-in DNT/Sec-GPC client IP bit-masking and hashing.
-- **Privilege Separation**: Safely drops root privileges when started via `sudo` or `doas` after binding privileged ports, preserving invoking user ownership on logs and temp files.
+- ⚡ **Fast & lightweight**: Faster than Apache on Linux and lighter on Windows in our [benchmarks](#performance).
+- 🖥️ **Native builds**: Windows and Linux on x64 and ARM64, including glibc and musl Linux.
+- 🔒 **Modern TLS**: OpenSSL-powered TLS 1.3, built in.
+- 📦 **Streaming compression**: Brotli, Zstandard, gzip, and deflate out of the box.
+- 🐘 **PHP support**: FastCGI with PHP-FPM or Windows `php-cgi`, plus legacy CGI.
+- 📊 **Easy operations**: Interactive CLI, Prometheus metrics, and rollback-safe updates.
+- ⚙️ **Flexible configuration**: XML routes, redirects, access rules, and headers.
+- 🛡️ **Privacy by design**: No server telemetry; mask or hash IPs with DNT and Global Privacy Control support.
 
 ---
 
@@ -60,29 +58,29 @@ The following measurements compare Mercury, Apache, and Nginx under the benchmar
 
 #### Linux (Ubuntu 24.04.5 LTS x86_64, glibc)
 
-| Metric | Mercury (v0.42.1) | Apache (2.4.58) | Nginx (1.24.0) | Comparison (vs. Apache) |
+| Metric | Mercury (v0.42.2) | Apache (2.4.58) | Nginx (1.24.0) | Comparison (vs. Apache) |
 |---|---|---|---|:---:|
 | **Avg. Idle Memory** | **3.1 MB** | 3.0 MB | 4.6 MB | Mercury is 2% heavier |
-| **Avg. Load Memory** | **4.9 MB** | 5.0 MB | 4.8 MB | **Mercury is 2% lighter** |
-| **Avg. Peak Memory** | **5.0 MB** | 5.1 MB | 4.8 MB | **Mercury is 1% lighter** |
-| **Req / Second (1 KB)** | **79,787 rps** | 32,134 rps | 95,106 rps | **Mercury is 148% faster** |
-| **Avg. Latency (mean)** | **0.5 ms** | 1.5 ms | 0.6 ms | **Mercury is 64% lower** |
-| **Avg. Latency (p50)** | **0.3 ms** | 1.4 ms | 0.4 ms | **Mercury is 76% lower** |
-| **Avg. Latency (p99)** | **2.9 ms** | 3.2 ms | 3.1 ms | **Mercury is 9% lower** |
+| **Avg. Load Memory** | **5.0 MB** | 5.2 MB | 4.8 MB | **Mercury is 4% lighter** |
+| **Avg. Peak Memory** | **5.0 MB** | 6.6 MB | 4.8 MB | **Mercury is 24% lighter** |
+| **Req / Second (1 KB)** | **118,205 rps** | 52,429 rps | 153,053 rps | **Mercury is 125% faster** |
+| **Avg. Latency (mean)** | **0.4 ms** | 0.9 ms | 0.4 ms | **Mercury is 58% lower** |
+| **Avg. Latency (p50)** | **0.2 ms** | 0.9 ms | 0.2 ms | **Mercury is 74% lower** |
+| **Avg. Latency (p99)** | **2.3 ms** | 2.0 ms | 2.6 ms | Mercury is 10% higher |
 
 Comparison uses Apache as baseline when present, otherwise Nginx.
 
 #### Windows (x64)
 
-| Metric | Mercury (v0.42.1) | Apache (2.4.55) | Nginx (1.31.10) | Comparison (vs. Apache) |
+| Metric | Mercury (v0.42.2) | Apache (2.4.55) | Nginx (1.31.10) | Comparison (vs. Apache) |
 |---|---|---|---|:---:|
-| **Avg. Idle Memory** | **7.0 MB** | 19.7 MB | 25.8 MB | **Mercury is 64% lighter** |
-| **Avg. Load Memory** | **9.2 MB** | 22.8 MB | 26.0 MB | **Mercury is 60% lighter** |
+| **Avg. Idle Memory** | **7.0 MB** | 19.8 MB | 25.8 MB | **Mercury is 64% lighter** |
+| **Avg. Load Memory** | **9.3 MB** | 22.8 MB | 26.0 MB | **Mercury is 59% lighter** |
 | **Avg. Peak Memory** | **9.3 MB** | 23.8 MB | 26.0 MB | **Mercury is 61% lighter** |
-| **Req / Second (1 KB)** | **11,446 rps** | 4,885 rps | 11,435 rps | **Mercury is 134% faster** |
-| **Avg. Latency (mean)** | **4.3 ms** | 8.8 ms | 4.4 ms | **Mercury is 51% lower** |
-| **Avg. Latency (p50)** | **3.7 ms** | 5.6 ms | 3.8 ms | **Mercury is 34% lower** |
-| **Avg. Latency (p99)** | **14.7 ms** | 34.1 ms | 14.1 ms | **Mercury is 57% lower** |
+| **Req / Second (1 KB)** | **11,396 rps** | 4,875 rps | 11,378 rps | **Mercury is 134% faster** |
+| **Avg. Latency (mean)** | **4.4 ms** | 8.5 ms | 4.4 ms | **Mercury is 49% lower** |
+| **Avg. Latency (p50)** | **3.7 ms** | 5.3 ms | 3.7 ms | **Mercury is 31% lower** |
+| **Avg. Latency (p99)** | **14.8 ms** | 37.7 ms | 15.1 ms | **Mercury is 61% lower** |
 
 Comparison uses Apache as baseline when present, otherwise Nginx.
 
@@ -243,7 +241,7 @@ Developers and automated agents should reference [`AGENTS.md`](AGENTS.md) and th
 
 ```bash
 make clean      # Clean previous build artifacts
-make libs -j    # Install build dependencies and build static libraries
+make libs       # Install build dependencies and build static libraries
 make linux      # Compile bin/mercury OR bin/mercury-musl (see below)
 make windows    # Cross-compile bin/mercury.exe
 ```
@@ -255,18 +253,29 @@ Run `make libs` again after switching architecture or libc, or when upgrading fr
 Use `make windows` to build `bin/mercury.exe` or `make all` to build both targets. On ARM64 and musl hosts, `make all` defaults to Linux-only if the Windows compiler is missing. To cross-build for Windows ARM64, put LLVM-MinGW on `PATH` before running `make libs`.
 
 ```bash
-bash build_tools/install_llvm_mingw.sh "$PWD/build/llvm-mingw"
+bash build_tools/build/install_llvm_mingw.sh "$PWD/build/llvm-mingw"
 export PATH="$PWD/build/llvm-mingw/bin:$PATH"
 ```
 
 CI builds glibc and Windows binaries on Ubuntu 22.04 and builds and tests musl binaries in Alpine containers. Both use native x86_64 and ARM64 runners.
 
-- **Debug Builds**: Run `DEBUG=1 make -j -B` to compile with `-g -O0` with unoptimized debug symbols.
+- **Debug Builds**: Run `DEBUG=1 make -B` to compile with `-g -O0` with unoptimized debug symbols.
 - **Running Tests**: Run `python3 tests/run.py` to execute the JSON test cases and socket wire regressions (requires `brotli`, `zstandard`, `psutil`, and generated TLS certs via `make cert`).
 - **Musl Tests**: Run `MERCURY_BIN=bin/mercury-musl python3 tests/run.py` in a musl environment.
 - **Multi-Distro Testing**: Run `make docker_tests` to execute tests across various glibc containers.
 
 See [`agents/WORKFLOWS.md`](agents/WORKFLOWS.md) and [`agents/TESTING.md`](agents/TESTING.md) for complete runbooks.
+
+### Website Documentation
+
+The website's configuration reference is generated from `CONFIG.md`. To rebuild it locally:
+
+```bash
+python3 -m pip install -r build_tools/docs/docs-requirements.txt
+python3 build_tools/docs/make_docs.py
+```
+
+Open `website/docs/index.html` to preview it. The website workflow regenerates the reference before deployment.
 
 ---
 
