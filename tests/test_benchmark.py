@@ -562,15 +562,15 @@ class ArgumentAndReportTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             report = directory / "linux.md"
-            report.write_text(markdown)
+            report.write_text(markdown, encoding="utf-8")
             target = directory / "README.md"
-            target.write_text((REPO_ROOT / "README.md").read_text())
-            original = target.read_text()
+            target.write_text((REPO_ROOT / "README.md").read_text(encoding="utf-8"), encoding="utf-8")
+            original = target.read_text(encoding="utf-8")
             with mock.patch("sys.stdout", new_callable=io.StringIO):
                 self.assertTrue(readme.update_readme(str(target), str(report)))
-                first = target.read_text()
+                first = target.read_text(encoding="utf-8")
                 self.assertTrue(readme.update_readme(str(target), str(report)))
-            self.assertEqual(first, target.read_text())
+            self.assertEqual(first, target.read_text(encoding="utf-8"))
             self.assertIn("Skipped missing servers: apache", first)
             self.assertEqual(first.count("*Baseline averages"), 1)
             self.assertIn("#### Windows (x64)", first)
@@ -609,19 +609,19 @@ class ArgumentAndReportTests(unittest.TestCase):
 """
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "linux.md").write_text(linux)
-            (root / "windows.md").write_text(windows)
+            (root / "linux.md").write_text(linux, encoding="utf-8")
+            (root / "windows.md").write_text(windows, encoding="utf-8")
             target = root / "README.md"
-            target.write_text((REPO_ROOT / "README.md").read_text())
+            target.write_text((REPO_ROOT / "README.md").read_text(encoding="utf-8"), encoding="utf-8")
             website = root / "index.html"
-            website.write_text("before<!-- benchmark-summary:start --><p>old</p><!-- benchmark-summary:end -->after")
+            website.write_text("before<!-- benchmark-summary:start --><p>old</p><!-- benchmark-summary:end -->after", encoding="utf-8")
             with mock.patch("sys.stdout", new_callable=io.StringIO):
                 self.assertTrue(readme.update_readme(str(target), str(root / "linux.md"),
                                                      str(root / "windows.md"), website_path=str(website)))
-                first = website.read_text()
+                first = website.read_text(encoding="utf-8")
                 self.assertTrue(readme.update_readme(str(target), str(root / "linux.md"),
                                                      str(root / "windows.md"), website_path=str(website)))
-            self.assertEqual(first, website.read_text())
+            self.assertEqual(first, website.read_text(encoding="utf-8"))
             self.assertIn("Linux x86_64 · glibc", first)
             self.assertIn("Throughput · 64 KB", first)
             self.assertIn("80 rps", first)
