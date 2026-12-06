@@ -130,9 +130,9 @@ See [`agents/TESTING.md`](TESTING.md) for complete details on authoring test cas
 
 ## 6. Performance Benchmarking Workflow
 
-Run `.github/workflows/benchmark.yml` manually through Actions → Performance Benchmark. The `release_tag` input selects a published release, `latest`, or `build`; source builds reuse a suitable tested build when available or invoke the build workflow.
+Run `.github/workflows/benchmark.yml` manually through Actions → Performance Benchmark. Select Latest (including published prereleases), Build, or Custom; for Custom, enter a published `vX.Y.Z` tag in `custom_release_tag`. Source builds reuse a suitable tested build when available or invoke the build workflow.
 
-Jobs cover Linux glibc and Alpine musl on x86_64 and ARM64, plus Windows x64 and ARM64. Windows ARM64 comparisons use emulated Apache and Nginx; reports identify the architecture, libc, and emulation. Compare servers within the same job rather than comparing raw CI throughput between hosts or load generators. Each job publishes a summary and diagnostic artifacts; the aggregation job collects available results.
+Jobs cover Linux glibc and Alpine musl on x86_64 and ARM64, plus Windows x64 and ARM64. Windows ARM64 comparisons use emulated Apache and Nginx; reports identify the architecture, libc, and emulation. Compare servers within the same job rather than comparing raw CI throughput between hosts or load generators. Jobs upload reports and diagnostic artifacts; the aggregation job publishes one combined summary, including unavailable and failed targets.
 
 With `create_pr=true`, successful Linux glibc x86_64 and Windows x64 jobs update the README performance section and the marked website chart together. A run on `main` opens a PR; a run on another branch pushes a commit to that branch. The production website deploys after the website change reaches `main` and the deployment workflow succeeds. Other platform results remain in workflow summaries and artifacts.
 

@@ -4,9 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag: latest published (includes prereleases), v0.38.1, or build"
+        description: "Benchmark target"
+        required: true
+        default: Latest
+        type: choice
+        options:
+          - Latest
+          - Build
+          - Custom
+      custom_release_tag:
+        description: "Published release tag (required when Custom is selected, e.g. v0.42.2)"
         required: false
-        default: "latest"
         type: string
       trials:
         description: "Number of trials to average per server"
@@ -45,6 +53,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          CUSTOM_RELEASE_TAG: ${{ inputs.custom_release_tag }}
           TRIALS: ${{ inputs.trials }}
           DURATION: ${{ inputs.duration }}
           SERVERS: ${{ inputs.servers }}
@@ -74,11 +83,13 @@ jobs:
               raise SystemExit("SERVERS must select mercury,apache,nginx without duplicates")
           PYTHON
 
-          # Pin single release target for both platform jobs
-          target_tag="${RELEASE_TAG:-latest}"
-          if [ "$target_tag" = "latest" ]; then
-              target_tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
-          fi
+          # Pin single release target for all platform jobs
+          case "$RELEASE_TAG" in
+            Latest) target_tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty') ;;
+            Build) target_tag=build ;;
+            Custom) target_tag="$CUSTOM_RELEASE_TAG" ;;
+            *) echo "Invalid benchmark target: $RELEASE_TAG" >&2; exit 1 ;;
+          esac
           if [ "$target_tag" != "build" ]; then
               if [[ ! "$target_tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
                   echo "Expected published vX.Y.Z release tag or build; got: $target_tag" >&2
@@ -87,7 +98,7 @@ jobs:
               gh release view "$target_tag" --json tagName,isDraft --jq 'select(.isDraft == false).tagName' | grep -Fx "$target_tag"
           fi
           echo "release_tag=$target_tag" >> "$GITHUB_OUTPUT"
-          echo "Benchmark target: $target_tag" >> "$GITHUB_STEP_SUMMARY"
+          echo "Benchmark target: $target_tag"
 
   find-source:
     needs: resolve-target
@@ -251,16 +262,9 @@ jobs:
               --output-format markdown,json \
               --output linux-results.md
 
-      - name: Publish Step Summary
-        if: always()
-        run: |
-          if [ -f linux-results.md ]; then
-              cat linux-results.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ ! -f linux-results.md ]; then
-              echo "Benchmark failed; see uploaded startup logs and generated configs." >> "$GITHUB_STEP_SUMMARY"
-              find logs/benchmark -maxdepth 1 -name '*startup.log' -exec tail -n 60 {} + || true
-          fi
+      - name: Print Benchmark Diagnostics
+        if: failure()
+        run: find logs/benchmark -maxdepth 1 -name '*startup.log' -exec tail -n 60 {} + || true
 
       - name: Upload Linux Benchmark Results and Diagnostics
         if: always()
@@ -308,7 +312,7 @@ jobs:
         id: availability
         run: |
           if [ -f bin/unavailable.txt ]; then
-              cat bin/unavailable.txt >> "$GITHUB_STEP_SUMMARY"
+              cat bin/unavailable.txt
               echo "available=false" >> "$GITHUB_OUTPUT"
           else
               echo "available=true" >> "$GITHUB_OUTPUT"
@@ -343,16 +347,9 @@ jobs:
               --output-format markdown,json \
               --output linux-arm64-results.md
 
-      - name: Publish Step Summary
-        if: always()
-        run: |
-          if [ -f linux-arm64-results.md ]; then
-              cat linux-arm64-results.md >> "$GITHUB_STEP_SUMMARY"
-          fi
-          if [ ! -f linux-arm64-results.md ] && [ "${{ steps.availability.outputs.available }}" != false ]; then
-              echo "Benchmark failed; see uploaded startup logs and generated configs." >> "$GITHUB_STEP_SUMMARY"
-              find logs/benchmark -maxdepth 1 -name '*startup.log' -exec tail -n 60 {} + || true
-          fi
+      - name: Print Benchmark Diagnostics
+        if: failure()
+        run: find logs/benchmark -maxdepth 1 -name '*startup.log' -exec tail -n 60 {} + || true
 
       - name: Upload Linux Benchmark Results and Diagnostics
         if: always()
@@ -394,7 +391,7 @@ jobs:
         id: availability
         run: |
           if [ -f bin/unavailable.txt ]; then
-              cat bin/unavailable.txt >> "$GITHUB_STEP_SUMMARY"
+              cat bin/unavailable.txt
               echo "available=false" >> "$GITHUB_OUTPUT"
           else
               echo "available=true" >> "$GITHUB_OUTPUT"
@@ -421,14 +418,6 @@ jobs:
                 --mercury-version "$BENCH_VERSION" --output-format markdown,json \
                 --output musl-results.md
             '
-      - name: Publish Step Summary
-        if: always()
-        run: |
-          if [ -f musl-results.md ]; then
-              cat musl-results.md >> "$GITHUB_STEP_SUMMARY"
-          elif [ "${{ steps.availability.outputs.available }}" != false ]; then
-              echo "Alpine benchmark failed; see diagnostics." >> "$GITHUB_STEP_SUMMARY"
-          fi
       - name: Upload Benchmark Results and Diagnostics
         if: always()
         uses: actions/upload-artifact@v7
@@ -509,18 +498,11 @@ jobs:
           python -u build_tools/benchmark/benchmark.py @benchmarkArgs
           if ($LASTEXITCODE -ne 0) { throw 'Windows benchmark failed; see uploaded diagnostics' }
 
-      - name: Publish Step Summary
-        if: always()
+      - name: Print Benchmark Diagnostics
+        if: failure()
         run: |
-          if (Test-Path windows-results.md) {
-              Get-Content windows-results.md | Add-Content $env:GITHUB_STEP_SUMMARY
-          } else {
-              Add-Content $env:GITHUB_STEP_SUMMARY 'Benchmark failed; see uploaded startup logs and generated configs.'
-              Get-ChildItem logs/benchmark -Filter '*startup.log' -ErrorAction SilentlyContinue |
-                  ForEach-Object {
-                      Get-Content $_.FullName -Tail 60
-                  }
-          }
+          Get-ChildItem logs/benchmark -Filter '*startup.log' -ErrorAction SilentlyContinue |
+              ForEach-Object { Get-Content $_.FullName -Tail 60 }
 
       - name: Upload Windows Benchmark Results and Diagnostics
         if: always()
@@ -567,7 +549,7 @@ jobs:
         id: availability
         run: |
           if (Test-Path bin/unavailable.txt) {
-              Get-Content bin/unavailable.txt | Add-Content $env:GITHUB_STEP_SUMMARY
+              Get-Content bin/unavailable.txt
               'available=false' >> $env:GITHUB_OUTPUT
           } else {
               'available=true' >> $env:GITHUB_OUTPUT
@@ -588,14 +570,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows ARM64 benchmark failed' }
           python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report windows-arm64-results.md
           if ($LASTEXITCODE -ne 0) { throw 'Benchmark report labeling failed' }
-      - name: Publish Step Summary
-        if: always()
-        run: |
-          if (Test-Path windows-arm64-results.md) {
-              Get-Content windows-arm64-results.md | Add-Content $env:GITHUB_STEP_SUMMARY
-          } elseif ('${{ steps.availability.outputs.available }}' -ne 'false') {
-              Add-Content $env:GITHUB_STEP_SUMMARY 'Windows ARM64 benchmark failed; see diagnostics.'
-          }
       - name: Upload Benchmark Results and Diagnostics
         if: always()
         uses: actions/upload-artifact@v7
@@ -629,6 +603,7 @@ jobs:
       - name: Publish All Results
         env:
           RESOLVE_STATUS: ${{ needs.resolve-target.result }}
+          RESOLVED_TARGET: ${{ needs.resolve-target.outputs.release_tag }}
           PREPARE_STATUS: ${{ needs.prepare-target.result }}
           LINUX_STATUS: ${{ needs.benchmark-linux.result }}
           LINUX_ARM_STATUS: ${{ needs.benchmark-linux-arm64.result }}
@@ -648,7 +623,7 @@ jobs:
               ('Windows x64', 'windows-x64', 'windows-benchmark-results', 'windows-results.md', 'WINDOWS_STATUS'),
               ('Windows ARM64', 'windows-arm64', 'windows-arm64-benchmark-results', 'windows-arm64-results.md', 'WINDOWS_ARM_STATUS'),
           ]
-          lines = ['## Benchmark Results', '']
+          lines = ['## Benchmark Results', '', f'Benchmark target: {os.environ["RESOLVED_TARGET"] or "unavailable"}', '']
           for label, target, artifact, filename, status_key in targets:
               result = Path('results') / artifact / filename
               unavailable = Path('targets') / f'benchmark-target-{target}' / 'unavailable.txt'
@@ -812,24 +787,4 @@ jobs:
                   --body-file pr_body.txt \
                   --base "$BASE_BRANCH" \
                   --head "$BRANCH_NAME"
-          fi
-
-      # Publish aggregated summary
-
-      - name: Publish Aggregated Step Summary
-        if: always()
-        run: |
-          if [ "${{ steps.commit.outputs.committed_to_branch }}" = "true" ]; then
-              echo "## Benchmark Results Committed to \`${{ github.ref_name }}\`" >> $GITHUB_STEP_SUMMARY
-          else
-              echo "## Benchmark PR Summary" >> $GITHUB_STEP_SUMMARY
-          fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-          if [ -f "./results/linux/linux-results.md" ]; then
-              cat ./results/linux/linux-results.md >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
-          fi
-          if [ -f "./results/windows/windows-results.md" ]; then
-              cat ./results/windows/windows-results.md >> $GITHUB_STEP_SUMMARY
-              echo "" >> $GITHUB_STEP_SUMMARY
           fi
