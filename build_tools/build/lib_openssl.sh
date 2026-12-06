@@ -20,7 +20,7 @@ LIB_PATH=$(pwd)
 # Clean existing
 linux_libc=$(bash "$TOOLS_PATH/linux_libc")
 install_dir="openssl/linux-$linux_libc"
-exec 201<"$TOOLS_PATH/../lib_openssl.sh"
+exec 201<"$TOOLS_PATH/../build/lib_openssl.sh"
 flock -x 201
 if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "openssl/windows" ) ]] && [ -t 0 ]; then
     read -r -p "This operation will overwrite an existing build of openssl. Continue? [y/N] " res

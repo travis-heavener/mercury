@@ -13,7 +13,7 @@ LIB_PATH=$(pwd)
 
 # Clean existing
 install_dir=pugixml
-exec 201<"$TOOLS_PATH/../lib_pugixml.sh"
+exec 201<"$TOOLS_PATH/../build/lib_pugixml.sh"
 flock -x 201
 if [[ -d "$install_dir" ]] && [ -t 0 ]; then
     read -r -p "This operation will overwrite an existing build of pugixml. Continue? [y/N] " res

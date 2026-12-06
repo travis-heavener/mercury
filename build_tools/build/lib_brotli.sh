@@ -14,7 +14,7 @@ LIB_PATH=$(pwd)
 # Clean existing
 linux_libc=$(bash "$TOOLS_PATH/linux_libc")
 install_dir="brotli/linux-$linux_libc"
-exec 201<"$TOOLS_PATH/../lib_brotli.sh"
+exec 201<"$TOOLS_PATH/../build/lib_brotli.sh"
 flock -x 201
 if [[ -d "$install_dir" || ( "$LINUX_ONLY" != 1 && -d "brotli/windows" ) ]] && [ -t 0 ]; then
     read -r -p "This operation will overwrite an existing build of brotli. Continue? [y/N] " res
