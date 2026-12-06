@@ -4,10 +4,62 @@ Updates Performance tables in README.md from benchmark markdown outputs
 """
 
 import argparse
+import html
 import os
 import re
 import sys
 from typing import Optional, Tuple
+
+
+# Render benchmark bars from the same values displayed in README tables
+def website_chart(table: str, metric: str, title: str) -> str:
+    rows = [[cell.strip().strip("*") for cell in line.strip().strip("|").split("|")]
+            for line in table.splitlines() if line.startswith("|")]
+    if not rows: return ""
+    row = next((row for row in rows[2:] if row and (
+        re.fullmatch(r"Req / Second \(([^)]+)\)", row[0]) if metric == "throughput"
+        else row[0] == "Avg. Load Memory")), None)
+    if not row: return ""
+    values = []
+    unit = "rps" if metric == "throughput" else "MB"
+    for index, column in enumerate(rows[0]):
+        name = re.fullmatch(r"(Mercury|Apache|Nginx) \(([^)]+)\)", column)
+        if not name or index >= len(row): continue
+        value = row[index]
+        if not re.fullmatch(r"[0-9][0-9,]*(?:\.[0-9]+)? " + unit, value): continue
+        values.append((name.group(1), name.group(2), value, float(value.split()[0].replace(",", ""))))
+    if not values: return ""
+    maximum = max(value[3] for value in values)
+    detail = re.search(r"\(([^)]+)\)", row[0])
+    label = f"{title} · {detail.group(1)}" if detail and metric == "throughput" else title
+    direction = "Higher is better" if metric == "throughput" else "Lower is better"
+    bars = []
+    for name, version, value, number in values:
+        width = number / maximum * 100 if maximum else 0
+        bars.append(f'<div class="benchmark-row"><span>{html.escape(name)} <small>{html.escape(version)}</small></span>'
+                    f'<div class="benchmark-track" aria-hidden="true"><span class="benchmark-fill '
+                    f'{"is-mercury" if name == "Mercury" else ""}" style="width:{width:.2f}%"></span></div>'
+                    f'<strong>{html.escape(value)}</strong></div>')
+    return f'<section class="benchmark-group"><h3>{html.escape(label)}</h3><p>{direction}</p>{"".join(bars)}</section>'
+
+
+# Update only the generated benchmark chart on the landing page
+def update_website_content(content: str, linux_table: str, windows_table: str) -> str:
+    start = "<!-- benchmark-summary:start -->"
+    end = "<!-- benchmark-summary:end -->"
+    if content.count(start) != 1 or content.count(end) != 1 or content.index(start) >= content.index(end):
+        raise ValueError("Website benchmark summary markers are missing or duplicated")
+    platforms = []
+    for table, label in ((linux_table, "Linux x86_64 · glibc"), (windows_table, "Windows x64")):
+        charts = [website_chart(table, "throughput", "Throughput"),
+                  website_chart(table, "memory", "Load memory")]
+        if any(charts):
+            platforms.append(f'<details class="benchmark-platform" open><summary>{label}</summary>'
+                             f'<div class="benchmark-metrics">{"".join(charts)}</div></details>')
+    text = "".join(platforms) or "<p>See our latest benchmark results.</p>"
+    before, rest = content.split(start, 1)
+    _, after = rest.split(end, 1)
+    return f"{before}{start}{text}{end}{after}"
 
 
 def extract_table_and_footnote(content: str) -> Tuple[str, Optional[str]]:
@@ -44,6 +96,7 @@ def update_readme(
     linux_md_path: Optional[str] = None,
     windows_md_path: Optional[str] = None,
     dry_run: bool = False,
+    website_path: Optional[str] = None,
 ) -> bool:
     if not os.path.exists(readme_path):
         print(f"Error: README file not found: {readme_path}", file=sys.stderr)
@@ -138,6 +191,15 @@ def update_readme(
         + trailing_content.lstrip("\n")
     )
 
+    updated_website = None
+    if website_path:
+        try:
+            with open(website_path, "r", encoding="utf-8") as f:
+                updated_website = update_website_content(f.read(), final_linux, final_windows)
+        except (OSError, ValueError) as error:
+            print(f"Error updating website benchmark summary: {error}", file=sys.stderr)
+            return False
+
     if dry_run:
         print("=== DRY RUN: Updated Performance Section ===")
         print(new_perf_section)
@@ -146,6 +208,10 @@ def update_readme(
 
     with open(readme_path, "w", encoding="utf-8") as f:
         f.write(updated_readme)
+
+    if website_path and updated_website is not None:
+        with open(website_path, "w", encoding="utf-8") as f:
+            f.write(updated_website)
 
     print(f"Successfully updated Performance section in {readme_path}")
     return True
@@ -156,6 +222,7 @@ def main():
     parser.add_argument("--readme", default="README.md", help="Path to README.md file")
     parser.add_argument("--linux", help="Path to Linux benchmark markdown output")
     parser.add_argument("--windows", help="Path to Windows benchmark markdown output")
+    parser.add_argument("--website", help="Path to landing page HTML to update")
     parser.add_argument(
         "--dry-run", action="store_true", help="Print updated section without writing to file"
     )
@@ -167,6 +234,7 @@ def main():
         linux_md_path=args.linux,
         windows_md_path=args.windows,
         dry_run=args.dry_run,
+        website_path=args.website,
     )
 
     if not success:

@@ -195,6 +195,12 @@ main.docs-content {
     font-size: 0.75em;
 }
 
+.docs-content p a,
+.docs-content li a {
+    text-decoration: underline;
+    text-underline-offset: 0.12em;
+}
+
 .docs-content p,
 .docs-content ul,
 .docs-content ol,
@@ -238,9 +244,23 @@ main.docs-content {
     overflow-wrap: normal;
 }
 
+.docs-content pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.docs-content pre code {
+    overflow-wrap: anywhere;
+}
+
 .docs-content table {
     display: block;
     overflow-x: auto;
+}
+
+.docs-content table:focus-visible {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: 2px;
 }
 
 .docs-content blockquote {
@@ -255,7 +275,7 @@ main.docs-content {
 .docs-content .codehilite .na { color: #7c3aed; }
 .docs-content .codehilite .s { color: #047857; }
 .docs-content .codehilite .c,
-.docs-content .codehilite .cm { color: #64748b; }
+.docs-content .codehilite .cm { color: #475569; }
 
 @media (prefers-color-scheme: dark) {
     .docs-sidebar a, .docs-mobile-panel a { color: #93c5fd; }

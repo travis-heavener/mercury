@@ -12,6 +12,7 @@
         <script defer src="index.js"></script>
     </head>
     <body class="docs-page">
+        <a class="skip-link" href="#main-content">Skip to content</a>
         <!-- Keep documentation navigation available without JavaScript -->
         <header class="docs-header">
             <div class="docs-header-inner">
@@ -208,7 +209,7 @@
 </ul></details></nav>
                 </details>
             </aside>
-            <main class="docs-content">
+            <main id="main-content" class="docs-content" tabindex="-1">
                 <h1 id="configuration-reference">Configuration Reference<a class="headerlink" href="#configuration-reference" title="Permanent link">#</a></h1>
 <p><a id="configmd"></a>The Mercury HTTP server provides a highly customizable configuration interface in <code>conf/mercury.conf</code>.</p>
 <p>All configuration nodes must be wrapped within a singular <code>&lt;Mercury&gt;</code> root node. All child nodes are optional; any omitted setting automatically falls back to its documented default value. Command-line flags (such as <code>-p, --port</code> and <code>-r, --root</code>) take precedence over both configured and default values.</p>
@@ -548,7 +549,7 @@ Custom status documents must be immediate children of the document root and must
 </code></pre></div>
 
 <h4 id="access-log-json-schema-formatjson">Access Log JSON Schema (<code>format="json"</code>)<a class="headerlink" href="#access-log-json-schema-formatjson" title="Permanent link">#</a></h4>
-<table>
+<table tabindex="0">
 <thead>
 <tr>
 <th>Field</th>
@@ -637,7 +638,7 @@ Custom status documents must be immediate children of the document root and must
 </code></pre></div>
 
 <h4 id="error-log-json-schema-formatjson">Error Log JSON Schema (<code>format="json"</code>)<a class="headerlink" href="#error-log-json-schema-formatjson" title="Permanent link">#</a></h4>
-<table>
+<table tabindex="0">
 <thead>
 <tr>
 <th>Field</th>
@@ -687,7 +688,7 @@ Custom status documents must be immediate children of the document root and must
 <p>Supported HTTP Verbs:
 - <code>GET</code> and <code>HEAD</code> (non-GET/HEAD verbs return <code>405 Method Not Allowed</code> with <code>Allow: GET, HEAD</code>).</p>
 <p>Exported Prometheus Metrics:</p>
-<table>
+<table tabindex="0">
 <thead>
 <tr>
 <th>Metric Name</th>

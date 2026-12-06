@@ -134,7 +134,7 @@ Run `.github/workflows/benchmark.yml` manually through Actions → Performance B
 
 Jobs cover Linux glibc and Alpine musl on x86_64 and ARM64, plus Windows x64 and ARM64. Windows ARM64 comparisons use emulated Apache and Nginx; reports identify the architecture, libc, and emulation. Compare servers within the same job rather than comparing raw CI throughput between hosts or load generators. Each job publishes a summary and diagnostic artifacts; the aggregation job collects available results.
 
-With `create_pr=true`, the workflow updates the README performance section from the Linux glibc x86_64 and Windows x64 reports. Check the workflow for current job dependencies and token permissions.
+With `create_pr=true`, the workflow updates the README performance section and website benchmark summary from the Linux glibc x86_64 and Windows x64 reports. Check the workflow for current job dependencies and token permissions.
 
 For local runs and measurement caveats, see [TESTING.md](TESTING.md#7-performance-benchmark-suite-build_toolsbenchmarkbenchmarkpy).
 

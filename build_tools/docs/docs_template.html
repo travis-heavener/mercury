@@ -12,6 +12,7 @@
         <script defer src="index.js"></script>
     </head>
     <body class="docs-page">
+        <a class="skip-link" href="#main-content">Skip to content</a>
         <!-- Keep documentation navigation available without JavaScript -->
         <header class="docs-header">
             <div class="docs-header-inner">
@@ -46,7 +47,7 @@
                     <nav aria-label="Configuration sections">{{TOC}}</nav>
                 </details>
             </aside>
-            <main class="docs-content">
+            <main id="main-content" class="docs-content" tabindex="-1">
                 {{CONTENT}}
             </main>
         </div>

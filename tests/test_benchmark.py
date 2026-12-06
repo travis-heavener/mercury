@@ -592,6 +592,55 @@ class ArgumentAndReportTests(unittest.TestCase):
         md_apache = bench.OutputFormatter.to_markdown(results)
         self.assertIn("Comparison (vs. Apache)", md_apache)
 
+    def test_website_summary_uses_updated_tables_and_handles_regressions(self):
+        linux = """#### Linux (x86_64, glibc)
+
+| Metric | Mercury (v1.2.3) | Nginx (1.2) | Comparison (vs. Nginx) |
+|---|---|---|---|
+| **Req / Second (64 KB)** | **80 rps** | 100 rps | Mercury is 20% slower |
+| **Avg. Load Memory** | **4.0 MB** | 5.0 MB | **Mercury is 20% lighter** |
+"""
+        windows = """#### Windows (x64)
+
+| Metric | Mercury (v1.2.3) | Apache (2.4) | Comparison (vs. Apache) |
+|---|---|---|---|
+| **Avg. Load Memory** | **12.0 MB** | 10.0 MB | Mercury is 20% heavier |
+| **Req / Second (64 KB)** | **50 rps** | 40 rps | **Mercury is 25% faster** |
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "linux.md").write_text(linux)
+            (root / "windows.md").write_text(windows)
+            target = root / "README.md"
+            target.write_text((REPO_ROOT / "README.md").read_text())
+            website = root / "index.html"
+            website.write_text("before<!-- benchmark-summary:start --><p>old</p><!-- benchmark-summary:end -->after")
+            with mock.patch("sys.stdout", new_callable=io.StringIO):
+                self.assertTrue(readme.update_readme(str(target), str(root / "linux.md"),
+                                                     str(root / "windows.md"), website_path=str(website)))
+                first = website.read_text()
+                self.assertTrue(readme.update_readme(str(target), str(root / "linux.md"),
+                                                     str(root / "windows.md"), website_path=str(website)))
+            self.assertEqual(first, website.read_text())
+            self.assertIn("Linux x86_64 · glibc", first)
+            self.assertIn("Throughput · 64 KB", first)
+            self.assertIn("80 rps", first)
+            self.assertIn("width:80.00%", first)
+            self.assertIn("12.0 MB", first)
+            self.assertIn("4.0 MB", first)
+            self.assertIn("50 rps", first)
+            self.assertIn("Lower is better", first)
+            self.assertTrue(first.startswith("before") and first.endswith("after"))
+
+        single = linux.replace(" | Nginx (1.2) | Comparison (vs. Nginx)", "").replace(" | 100 rps | Mercury is 20% slower", "")
+        chart = readme.website_chart(single, "throughput", "Linux")
+        self.assertIn("80 rps", chart)
+        self.assertNotIn("Nginx", chart)
+        self.assertIn("See our latest benchmark results.",
+                      readme.update_website_content("<!-- benchmark-summary:start -->x<!-- benchmark-summary:end -->", "", ""))
+        with self.assertRaises(ValueError):
+            readme.update_website_content("no markers", linux, windows)
+
 
 if __name__ == "__main__":
     unittest.main()

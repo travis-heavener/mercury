@@ -39,7 +39,7 @@ class DocsGeneratorTests(unittest.TestCase):
         self.assertFalse(set(parser.links) - set(parser.ids))
         self.assertIn("match--filterifheadermatch", parser.ids)
         self.assertIn('<span class="nt">&lt;DocumentRoot&gt;</span>', page)
-        self.assertIn("<table>", page)
+        self.assertIn('<table tabindex="0">', page)
         toc = source.split("## Table of Contents", 1)[1].split("\n# Config\n", 1)[0]
         links = re.findall(r"(?m)^[ \t]*- \[[^\]]+\]\(#([^)]+)\)", toc)
         order = [link for link in links if link in parser.settings]

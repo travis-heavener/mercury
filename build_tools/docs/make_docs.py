@@ -116,6 +116,8 @@ def render_docs(source, template):
         output_format="html5",
     )
     content = renderer.convert(convert_alerts(source))
+    # Allow keyboard users to scroll wide tables
+    content = content.replace("<table>", '<table tabindex="0">')
     return template.replace("{{TOC}}", toc if toc is not None else renderer.toc).replace("{{CONTENT}}", content)
 
 
