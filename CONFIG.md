@@ -1,6 +1,6 @@
 # Configuration Reference
 
-<a id="configmd"></a>The Mercury HTTP server provides a highly customizable configuration interface in `conf/mercury.conf`.
+<span id="configmd"></span>The Mercury HTTP server provides a highly customizable configuration interface in `conf/mercury.conf`.
 
 All configuration nodes must be wrapped within a singular `<Mercury>` root node. All child nodes are optional; any omitted setting automatically falls back to its documented default value. Command-line flags (such as `-p, --port` and `-r, --root`) take precedence over both configured and default values.
 

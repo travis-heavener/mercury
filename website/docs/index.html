@@ -211,10 +211,10 @@
             </aside>
             <main id="main-content" class="docs-content" tabindex="-1">
                 <h1 id="configuration-reference">Configuration Reference<a class="headerlink" href="#configuration-reference" title="Permanent link">#</a></h1>
-<p><a id="configmd"></a>The Mercury HTTP server provides a highly customizable configuration interface in <code>conf/mercury.conf</code>.</p>
+<p><span id="configmd"></span>The Mercury HTTP server provides a highly customizable configuration interface in <code>conf/mercury.conf</code>.</p>
 <p>All configuration nodes must be wrapped within a singular <code>&lt;Mercury&gt;</code> root node. All child nodes are optional; any omitted setting automatically falls back to its documented default value. Command-line flags (such as <code>-p, --port</code> and <code>-r, --root</code>) take precedence over both configured and default values.</p>
 <p>This reference is also available as a <a href="https://mercury.wowtravis.com/docs/">browsable documentation page</a>.</p>
-<h1 id="config">Config<a class="headerlink" href="#config" title="Permanent link">#</a></h1>
+<h2 id="config">Config<a class="headerlink" href="#config" title="Permanent link">#</a></h2>
 <h3 id="documentroot">DocumentRoot<a class="headerlink" href="#documentroot" title="Permanent link">#</a></h3>
 <p>Specifies where files are served from, relative to the current working directory, configuration file directory, or Mercury directory. Can be overridden on the command line via <code>-r, --root &lt;path&gt;</code>.</p>
 <p>Default: <code>./public/</code></p>

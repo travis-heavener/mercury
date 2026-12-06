@@ -115,6 +115,8 @@ def render_docs(source, template):
         },
         output_format="html5",
     )
+    # Keep settings beneath Config in a sequential heading hierarchy
+    source = re.sub(r"(?m)^# Config[ \t]*$", "## Config", source, count=1)
     content = renderer.convert(convert_alerts(source))
     # Allow keyboard users to scroll wide tables
     content = content.replace("<table>", '<table tabindex="0">')

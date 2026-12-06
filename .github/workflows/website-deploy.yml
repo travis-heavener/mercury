@@ -75,6 +75,9 @@ jobs:
           directory: ./website/
           enforce_https: false
           disable_external: true
+          ignore_empty_alt: true
+          # Nu validator does not yet recognize these progressive-enhancement CSS features
+          validator_ignore: 'CSS: “interpolate-size”: Property “interpolate-size” doesn.t exist\.|CSS: “transition”: “allow-discrete” is not a “transition” value\.'
 
       #################### UPLOAD ARTIFACT ####################
       - name: Upload Built Website Directory
