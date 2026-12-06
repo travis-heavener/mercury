@@ -46,6 +46,25 @@ document.addEventListener("DOMContentLoaded", () => {
         (platformName.startsWith("linux") || /linux/i.test(ua))) {
         latestPlatform = "linux";
     }
+    // Match initial quickstart command to detected download platform
+    const quickstartPlatform = document.getElementById(`quickstart-${latestPlatform}`);
+    if (quickstartPlatform) quickstartPlatform.checked = true;
+    // Enable command copy controls when JavaScript is available
+    for (const button of document.querySelectorAll(".quickstart-copy")) {
+        button.hidden = false;
+        button.addEventListener("click", async () => {
+            if (!navigator.clipboard?.writeText) {
+                showToast("Clipboard access unavailable");
+                return;
+            }
+            try {
+                await navigator.clipboard.writeText(button.parentElement.querySelector("code").textContent);
+                showToast("Command copied to clipboard");
+            } catch {
+                showToast("Failed to copy command");
+            }
+        });
+    }
     for (const button of document.querySelectorAll(".latest-platform")) {
         button.addEventListener("click", () => {
             latestPlatform = button.dataset.platform;

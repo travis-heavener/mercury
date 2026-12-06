@@ -132,6 +132,30 @@
                 </div>
             </section>
 
+            <!-- Quickstart commands for extracted release archives -->
+            <section class="quickstart" aria-labelledby="quickstart-title">
+                <div class="quickstart-intro">
+                    <h2 id="quickstart-title">Quickstart</h2>
+                    <p>Download and extract a release, then run from its directory.</p>
+                    <a href="docs/">Configure Mercury &rarr;</a>
+                </div>
+                <fieldset class="quickstart-terminal">
+                    <legend class="visually-hidden">Choose your platform</legend>
+                    <input type="radio" name="quickstart-platform" id="quickstart-linux" checked>
+                    <label for="quickstart-linux">Linux</label>
+                    <input type="radio" name="quickstart-platform" id="quickstart-windows">
+                    <label for="quickstart-windows">Windows</label>
+                    <div class="quickstart-command quickstart-linux-command">
+                        <pre><code>./bin/mercury</code></pre>
+                        <button class="quickstart-copy hash-copy" type="button" aria-label="Copy Linux command" title="Copy command" hidden>⧉</button>
+                    </div>
+                    <div class="quickstart-command quickstart-windows-command">
+                        <pre><code>bin\mercury.exe</code></pre>
+                        <button class="quickstart-copy hash-copy" type="button" aria-label="Copy Windows command" title="Copy command" hidden>⧉</button>
+                    </div>
+                </fieldset>
+            </section>
+
             <!-- Latest release download card -->
             <span id="latest" class="section-anchor" aria-hidden="true"></span>
             <div id="latest-release-div">

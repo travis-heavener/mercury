@@ -699,6 +699,102 @@ h1,
     text-align: center;
 }
 
+/* Platform-selectable commands work without JavaScript */
+.quickstart {
+    margin-bottom: 2.5rem;
+    padding: 1.5rem 1.75rem;
+
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    align-items: center;
+    gap: 1.5rem;
+
+    background: var(--theme-surface);
+    border: 1px solid var(--theme-border);
+    border-radius: var(--theme-radius-md);
+    box-shadow: var(--theme-shadow-sm);
+}
+
+.quickstart-intro h2 {
+    font-size: clamp(1.4rem, 4vw, 1.8rem);
+}
+
+.quickstart-intro a {
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+
+.quickstart-intro p {
+    margin: 0.5rem 0 0.75rem;
+    color: var(--theme-text-secondary);
+    font-size: 0.9rem;
+}
+
+.quickstart-terminal {
+    padding: 0.5rem;
+
+    background: var(--theme-code-bg);
+    border: 1px solid var(--theme-code-border);
+    border-radius: var(--theme-radius-sm);
+}
+
+.quickstart-terminal input {
+    position: absolute;
+    opacity: 0;
+}
+
+.quickstart-terminal label {
+    display: inline-block;
+    padding: 0.4rem 0.8rem;
+
+    border-radius: var(--theme-radius-sm);
+    color: var(--theme-text-secondary);
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.quickstart-terminal input:checked + label {
+    background: var(--theme-surface);
+    color: var(--theme-accent);
+}
+
+.quickstart-terminal input:focus-visible + label {
+    outline: 2px solid var(--theme-accent);
+    outline-offset: 2px;
+}
+
+.quickstart-command {
+    padding: 1rem 0.8rem;
+
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+
+    color: var(--theme-text-primary);
+    font-family: var(--theme-font-mono);
+    font-size: 0.95rem;
+}
+
+.quickstart-command pre {
+    min-width: 0;
+    overflow-x: auto;
+}
+
+.quickstart-copy {
+    flex-shrink: 0;
+}
+
+.quickstart-windows-command,
+#quickstart-windows:checked ~ .quickstart-linux-command {
+    display: none;
+}
+
+#quickstart-windows:checked ~ .quickstart-windows-command {
+    display: flex;
+}
+
 /******************************************************************************
  * LATEST RELEASE CALL TO ACTION CARD
  ******************************************************************************/
@@ -1419,6 +1515,11 @@ footer a:hover {
 
     .feature-grid {
         grid-template-columns: 1fr;
+    }
+
+    .quickstart {
+        grid-template-columns: 1fr;
+        gap: 1rem;
     }
 
     .benchmark-metrics {
