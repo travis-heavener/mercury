@@ -30,7 +30,7 @@ Mercury is a high-performance HTTP server in C++20 for Linux and Windows. It sup
 | **Build Linux** | `make linux` | Produces `bin/mercury` (glibc) or `bin/mercury-musl` (musl) |
 | **Build Windows** | `make windows` | Cross-compiles `bin/mercury.exe` with MinGW-w64 (x64) or LLVM-MinGW (ARM64) |
 | **Build All** | `make all` | Builds native Linux and Windows when a compatible Windows toolchain is available |
-| **Debug Build** | `DEBUG=1 make -j -B` | Enables `-g -O0` symbols |
+| **Debug Build** | `DEBUG=1 make -B` | Enables `-g -O0` symbols |
 | **Run Server** | `./bin/mercury [-c conf-file]` | Defaults to `conf/mercury.conf` |
 | **Create TLS Certs** | `make cert` | Overwrites protected `conf/ssl/` files; do not run without authorization |
 | **Run Test Suite** | `python3 tests/run.py` | Full test suite and wire regressions |

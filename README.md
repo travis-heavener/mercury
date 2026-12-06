@@ -241,7 +241,7 @@ Developers and automated agents should reference [`AGENTS.md`](AGENTS.md) and th
 
 ```bash
 make clean      # Clean previous build artifacts
-make libs -j    # Install build dependencies and build static libraries
+make libs       # Install build dependencies and build static libraries
 make linux      # Compile bin/mercury OR bin/mercury-musl (see below)
 make windows    # Cross-compile bin/mercury.exe
 ```
@@ -259,7 +259,7 @@ export PATH="$PWD/build/llvm-mingw/bin:$PATH"
 
 CI builds glibc and Windows binaries on Ubuntu 22.04 and builds and tests musl binaries in Alpine containers. Both use native x86_64 and ARM64 runners.
 
-- **Debug Builds**: Run `DEBUG=1 make -j -B` to compile with `-g -O0` with unoptimized debug symbols.
+- **Debug Builds**: Run `DEBUG=1 make -B` to compile with `-g -O0` with unoptimized debug symbols.
 - **Running Tests**: Run `python3 tests/run.py` to execute the JSON test cases and socket wire regressions (requires `brotli`, `zstandard`, `psutil`, and generated TLS certs via `make cert`).
 - **Musl Tests**: Run `MERCURY_BIN=bin/mercury-musl python3 tests/run.py` in a musl environment.
 - **Multi-Distro Testing**: Run `make docker_tests` to execute tests across various glibc containers.

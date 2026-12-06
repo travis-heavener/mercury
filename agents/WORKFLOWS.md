@@ -22,10 +22,10 @@ Mercury is developed primarily on Linux (Ubuntu, Debian, Fedora, Arch). Linux bu
 To bootstrap a clean development environment with all static library dependencies:
 ```bash
 make lib_deps   # Install distro build dependencies via build_tools/build/install_deps.sh
-make libs -j    # Build static third-party libraries (OpenSSL, Brotli, Zstd, Zlib, PugiXML)
+make libs       # Build static third-party libraries (OpenSSL, Brotli, Zstd, Zlib, PugiXML)
 ```
 > [!NOTE]
-> If developing strictly for Linux, you can pass `LINUX_ONLY=1 make libs -j` to bypass building Windows library dependencies.
+> If developing strictly for Linux, you can pass `LINUX_ONLY=1 make libs` to bypass building Windows library dependencies.
 
 ---
 
