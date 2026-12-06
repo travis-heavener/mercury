@@ -57,6 +57,9 @@ jobs:
             -nodes \
             -subj "/C=XX/ST=New York/L=NYC/O=The Mercury Project/OU=GitHub Action Runner/CN=The Mercury Developers"
 
+      - name: Updater Tests
+        run: python3 tests/test_update.py
+
       # Invoke the test suite
       - name: Python Test Runner
         run: python3 tests/run.py
@@ -90,6 +93,9 @@ jobs:
         run: |
           Copy-Item ./conf/default/mimes.conf ./conf/mimes.conf
           openssl req -x509 -newkey rsa:4096 -keyout conf/ssl/key.pem -out conf/ssl/cert.pem -sha256 -days 1 -nodes -subj "/C=XX/ST=New York/L=NYC/O=The Mercury Project/OU=GitHub Action Runner/CN=The Mercury Developers"
+
+      - name: Updater Tests
+        run: python -X utf8 tests/test_update.py
 
       # Get current ISO week for weekly cache rotation
       - name: Get Current Week

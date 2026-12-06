@@ -66,6 +66,7 @@ jobs:
             -keyout conf/ssl/key.pem -out conf/ssl/cert.pem -subj "/CN=localhost"
 
           # Run tests
+          MERCURY_BIN=bin/mercury-musl python3 tests/test_update.py
           MERCURY_BIN=bin/mercury-musl python3 tests/run.py
           TEST_SCRIPT
 

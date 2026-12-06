@@ -588,11 +588,12 @@ def apply_update(
                 backup_asset(target_script)
                 shutil.copy2(script_src, target_script)
 
-        payload_php_ps1 = payload_dir / "conf" / "setup_php.ps1"
-        if payload_php_ps1.exists():
-            target_php_ps1 = root_dir / "conf" / "setup_php.ps1"
-            backup_asset(target_php_ps1)
-            shutil.copy2(payload_php_ps1, target_php_ps1)
+        for script_name in ("setup_php.ps1", "update.py"):
+            script_src = payload_dir / "conf" / script_name
+            if script_src.is_file():
+                target_script = root_dir / "conf" / script_name
+                backup_asset(target_script)
+                shutil.copy2(script_src, target_script)
 
         # Sync documentation files
         for doc_name in ("README.md", "README.txt", "CHANGELOG.md", "CONFIG.md", "SECURITY.md", "CREDITS.md", "LICENSE.txt"):
@@ -813,7 +814,7 @@ def main() -> None:
                     if actual_hash.lower() == expected_hash.lower():
                         print(f"Verified SHA-256 integrity digest ({actual_hash[:8]}...{actual_hash[-8:]})")
                     else:
-                        print("❌ Integrity error: SHA-256 digest mismatch against releases.json!")
+                        print(f"❌ Integrity error: SHA-256 digest mismatch against releases.json for {asset_name}!")
                         print(f"Expected: {expected_hash}")
                         print(f"Actual:   {actual_hash}")
                         sys.exit(1)
