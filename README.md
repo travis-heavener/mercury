@@ -15,20 +15,18 @@
 
 ---
 
-Mercury is a lightweight, configurable HTTP web server implemented in modern C++20. Designed as an efficient alternative to heavyweight servers like Apache, it combines low memory utilization with modern protocol features, streaming compression, dynamic CGI scripting, and robust security defaults.
+Mercury is a fast, lightweight HTTP server for Windows and Linux, built with modern C++20.
 
 ## Key Features
 
-- **Blazing Fast & Low Memory**: Delivers over 114,000 req/sec with sub-millisecond (0.2 ms) p50 latency on Linux (up to 160,000+ req/sec on bare-metal), using 61–64% less memory than Apache and Nginx on Windows.
-- **First-Class Windows & Linux Parity**: Standalone executables with zero external runtime DLL dependencies. Matches Nginx throughput on Windows at roughly one-third the memory footprint (7.1 MB idle).
-- **Streaming Compression**: Dynamic, on-the-fly compression supporting **Brotli**, **Zstandard**, **Gzip**, and **Deflate** statically built-in with zero module compilation.
-- **PHP FastCGI & CGI**: Persistent FastCGI gateway communicating directly with auto-managed PHP-FPM pools (Linux) or persistent `php-cgi` (Windows), with zero disk I/O and legacy RFC 3875 CGI fallback.
-- **Interactive CLI & Rollback-Safe Updates**: Built-in interactive console for live metrics and routing inspection, paired with an automated updater (`conf/update.py`) providing atomic, rollback-safe XML config reconciliation.
-- **Protocol Support**: Full HTTP/1.1 (keep-alive, pipelining, chunked transfer encoding) with backward-compatible HTTP/1.0 and HTTP/0.9 handlers.
-- **Modern TLS**: TLS 1.3 encryption powered by OpenSSL with self-signed certificate automation.
-- **Flexible XML Configuration**: Path-based routing rules, regex URL rewrites, HTTP redirects (301/302/308), CIDR/IP access control lists, and custom status pages.
-- **Privacy First**: Zero telemetry, no external calls, and built-in DNT/Sec-GPC client IP bit-masking and hashing.
-- **Privilege Separation**: Safely drops root privileges when started via `sudo` or `doas` after binding privileged ports, preserving invoking user ownership on logs and temp files.
+- ⚡ **Fast & lightweight**: Faster than Apache on Linux and lighter on Windows in our [benchmarks](#performance).
+- 🖥️ **Native builds**: Windows and Linux on x64 and ARM64, including glibc and musl Linux.
+- 🔒 **Modern TLS**: OpenSSL-powered TLS 1.3, built in.
+- 📦 **Streaming compression**: Brotli, Zstandard, gzip, and deflate out of the box.
+- 🐘 **PHP support**: FastCGI with PHP-FPM or Windows `php-cgi`, plus legacy CGI.
+- 📊 **Easy operations**: Interactive CLI, Prometheus metrics, and rollback-safe updates.
+- ⚙️ **Flexible configuration**: XML routes, redirects, access rules, and headers.
+- 🛡️ **Privacy by design**: No server telemetry; mask or hash IPs with DNT and Global Privacy Control support.
 
 ---
 
