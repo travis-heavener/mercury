@@ -14,6 +14,7 @@ Mercury uses a test runner located in [`tests/`](../tests/):
 - **Shared Harness**: [`tests/harness.py`](../tests/harness.py) owns Mercury process lifecycle (`mercury_process`), the `ServerTestCase` base for tests that spawn private instances on fresh ports (`serve`, `fetch`, `write_conf`), and the compact reporter (`run_suite`). Reuse it instead of copying config/start/stop helpers.
 - **Python Suites**: [`test_limits.py`](../tests/test_limits.py) (rate limit, queue, slow clients), [`test_observability.py`](../tests/test_observability.py) (JSON logs, metrics), [`test_backends.py`](../tests/test_backends.py) (CGI/PHP-FPM lifecycle), and [`test_concurrency.py`](../tests/test_concurrency.py) (concurrency smoke). `run.py` runs these in-process after the HTTP runs; each is also runnable alone.
 - **Update Utility Test Suite**: [`tests/test_update.py`](../tests/test_update.py) validates version parsing, XML configuration reconciliation, process detection, and atomic rollback for `conf/update.py`.
+- **Website & Benchmark Tests**: [`tests/test_make_docs.py`](../tests/test_make_docs.py), [`tests/test_docs_navigation.js`](../tests/test_docs_navigation.js), [`tests/test_website_analytics.js`](../tests/test_website_analytics.js), and [`tests/test_benchmark.py`](../tests/test_benchmark.py) run independently of `tests/run.py`.
 - **Test Configurations**: [`tests/conf_files/`](../tests/conf_files/) contains specialized `mercury.conf` variants for feature-specific runs.
 - **Document Fixtures**: [`tests/root/`](../tests/root/) contains static files, error pages, and PHP scripts used by tests.
 
@@ -79,6 +80,18 @@ To validate Mercury across Ubuntu, Debian, Alpine, Fedora, and Arch:
 make docker_tests
 ```
 
+### Website and generated docs
+
+Install `build_tools/docs/docs-requirements.txt`, then run:
+
+```bash
+python3 -m unittest discover -s tests -p test_make_docs.py -v
+node tests/test_docs_navigation.js
+node tests/test_website_analytics.js
+```
+
+These checks cover docs generation and navigation, shared analytics, and its opt-out. To refresh the generated page for preview, run `python3 build_tools/docs/make_docs.py` after checking for local changes to `website/docs/index.html`.
+
 ---
 
 ## 4. JSON Test Schema (`tests.json`)
@@ -139,7 +152,7 @@ JSON tests cannot easily test raw socket malformations or byte-level protocol fr
 1. **Malformed Headers**: Injected newlines (`\n` without `\r`), overflowing or negative `Content-Length`, duplicate headers, and smuggling attempts.
 2. **Transfer-Encoding Smuggling**: Client attempts to send `Transfer-Encoding: chunked` (must return `400`).
 3. **Pipelining**: Sending multiple requests in a single TCP write; verifying that bodies and responses stay properly framed and separated.
-4. **Fragmented Bodies**: Sending chunked or fragmented payload chunks across 1-byte or odd-byte socket increments.
+4. **Fragmented Bodies**: Sending request bodies in small or uneven socket writes.
 5. **Binary Preservation**: Preserving binary payloads (`\0`, arbitrary bytes) through PHP-CGI execution.
 6. **Traversal & Sanitization**: Probing access control bypasses with encoded dots (`/%2e/`), backslashes (`/%5c`), and double slashes (`//`).
 7. **Redirect Header Injection**: Verifying CRLF query parameters cannot inject new response headers.
@@ -231,3 +244,5 @@ The native clean-checkout and 50-client keep-alive regressions run when a Mercur
 | `--mercury-version` | Executable `-v` | Verified release label; required when checkout and release versions differ |
 
 Mercury's `-v` may read the installation's `version.txt`; querying a copied binary alone does not verify its compiled release. The workflow uses the resolved release tag as the report label, or the checkout version for a source build. The Markdown comparison column uses Apache when present, otherwise Nginx.
+
+The benchmark report tests also cover updating the README and website chart from both platform tables, including bar scaling, repeatability, and missing markers. CI publishes results for all benchmark platforms, but the README and website use only Linux x86_64 glibc and Windows x64; see [WORKFLOWS.md](WORKFLOWS.md#6-performance-benchmarking-workflow) for the update and deployment path.

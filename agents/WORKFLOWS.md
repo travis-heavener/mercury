@@ -11,7 +11,7 @@ Mercury is developed primarily on Linux (Ubuntu, Debian, Fedora, Arch). Linux bu
 ### Required Packages
 - **Build Tools**: `g++` (v11+ with C++20 support) or `clang++`, `make`, `nasm`, `ccache`.
 - **Windows Cross-Compiler**: MinGW-w64 for x64; LLVM-MinGW for ARM64. On ARM64 or musl hosts, `make all` selects Linux only when the matching Windows compiler is unavailable.
-- **Runtime & CGI**: `php-cgi` (must be on `$PATH`).
+- **Runtime & CGI**: `php-cgi` on `$PATH` and PHP-FPM for the full Linux suite; Windows tests use the PHP installation configured by `conf/setup_php.ps1`.
 - **Python Test Suite**: Python 3.10+ with `brotli`, `zstandard`, and `psutil`:
   ```bash
   pip install brotli zstandard psutil
@@ -134,7 +134,9 @@ Run `.github/workflows/benchmark.yml` manually through Actions → Performance B
 
 Jobs cover Linux glibc and Alpine musl on x86_64 and ARM64, plus Windows x64 and ARM64. Windows ARM64 comparisons use emulated Apache and Nginx; reports identify the architecture, libc, and emulation. Compare servers within the same job rather than comparing raw CI throughput between hosts or load generators. Each job publishes a summary and diagnostic artifacts; the aggregation job collects available results.
 
-With `create_pr=true`, the workflow updates the README performance section and website benchmark summary from the Linux glibc x86_64 and Windows x64 reports. Check the workflow for current job dependencies and token permissions.
+With `create_pr=true`, successful Linux glibc x86_64 and Windows x64 jobs update the README performance section and the marked website chart together. A run on `main` opens a PR; a run on another branch pushes a commit to that branch. The production website deploys after the website change reaches `main` and the deployment workflow succeeds. Other platform results remain in workflow summaries and artifacts.
+
+`build_tools/benchmark/update_benchmark_readme.py` generates the chart between `benchmark-summary` markers in `website/index.html`. Preserve those markers and its `benchmark-platform`, `benchmark-group`, `benchmark-row`, and `benchmark-fill` classes, which the page styles and animates. Do not embed changing benchmark numbers in copy outside the generated region without an update mechanism.
 
 For local runs and measurement caveats, see [TESTING.md](TESTING.md#7-performance-benchmark-suite-build_toolsbenchmarkbenchmarkpy).
 
@@ -165,9 +167,22 @@ When cutting a new release or preparing version bumps:
 
 ---
 
-## Website Documentation
+## Website & Documentation
 
-`CONFIG.md` is the source for the generated `website/docs/index.html`; do not edit generated HTML by hand. Install the dependencies from `build_tools/docs/docs-requirements.txt`, then run `python3 build_tools/docs/make_docs.py`. The website workflow regenerates the page and runs docs navigation and analytics checks before deploying.
+The landing page is maintained in `website/index.html`, `website/index.css`, and `website/index.js`; shared analytics and its browser-specific opt-out live in `website/analytics.js`. Preserve keyboard accessibility, semantic controls, and reduced-motion support. Fonts are self-hosted under `website/fonts/` with their license.
+
+`CONFIG.md` and `build_tools/docs/docs_template.html` are sources for the generated `website/docs/index.html`; do not edit generated HTML by hand. The generator uses the grouped table of contents to order the rendered settings while retaining unlisted sections. Docs-specific styling and navigation live in `website/docs/index.css` and `website/docs/index.js`.
+
+Install the dependencies from `build_tools/docs/docs-requirements.txt`, then run:
+
+```bash
+python3 build_tools/docs/make_docs.py
+python3 -m unittest discover -s tests -p test_make_docs.py
+node tests/test_docs_navigation.js
+node tests/test_website_analytics.js
+```
+
+Generating the page overwrites the tracked `website/docs/index.html`; inspect existing changes before running it. `.github/workflows/website-deploy.yml` regenerates, validates, and minifies the site, then deploys on qualifying pushes to `main`.
 
 ## 8. Crucial Guidelines & Gotchas for AI Agents
 

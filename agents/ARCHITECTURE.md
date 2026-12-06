@@ -46,7 +46,7 @@ src/
 │   │   └── tls.hpp / tls.cpp           # OpenSSL TLS context initialization and configuration
 │   ├── telemetry/            # Server metrics and update checks
 │   │   ├── stats.hpp / stats.cpp       # Traffic counters, status breakdown, active worker stats
-│   │   └── version_checker.hpp / version_checker.cpp # Background startup check for updates
+│   │   └── version_checker.hpp / version_checker.cpp # Optional startup check for updates
 │   ├── streams/              # Transfer encoding and compression streams
 │   │   ├── body_stream.hpp / body_stream.cpp # Chunked transfer encoding and body streaming
 │   │   └── compressor_stream.hpp / compressor_stream.cpp # Compression streams (Brotli, Zstd, Gzip, Deflate)
@@ -110,6 +110,7 @@ flowchart TD
 2. **Configuration Loading**:
    - `conf::loadConfig()` parses `conf/mercury.conf` using `pugi::xml_document`. Defaults are substituted if optional nodes are omitted.
    - MIME types are loaded from `conf/mimes.conf` into an in-memory map `conf::MIMES`.
+   - If enabled, the startup version check requests the latest version over verified HTTPS before starting listeners. This outbound request is distinct from the server's local metrics.
 3. **Listener Instantiation**:
    - Up to four `http::Server` / `http::ServerV6` instances are created based on configuration:
      - IPv4 HTTP (default port 8080 or 80)
