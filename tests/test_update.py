@@ -6,8 +6,11 @@ Validates version parsing, process detection, XML configuration reconciliation,
 pre-flight syntax verification, and atomic rollback in conf/update.py.
 """
 
+import hashlib
+import json
+import os
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 import shutil
 import sys
@@ -24,9 +27,9 @@ class TestUpdateUtility(unittest.TestCase):
     def setUp(self):
         # Resolve repository paths
         self.repo_root = Path(__file__).resolve().parent.parent
-        self.conf_path = self.repo_root / "conf" / "mercury.conf"
         self.default_conf_path = self.repo_root / "conf" / "default" / "mercury.conf"
-        self.binary_path = self.repo_root / "bin" / ("mercury.exe" if sys.platform in ("win32", "cygwin") else "mercury")
+        self.binary_name = "mercury.exe" if sys.platform in ("win32", "cygwin") else "mercury"
+        self.binary_path = self.repo_root / os.environ.get("MERCURY_BIN", f"bin/{self.binary_name}")
 
     # ==================== Version Parsing Tests ====================
 
@@ -110,6 +113,58 @@ class TestUpdateUtility(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "Unable to identify Linux libc"):
                 update.get_linux_libc("x86_64")
 
+    def test_download_verifies_checksum_for_selected_target(self):
+        tag = "v1.2.3"
+        base = f"https://github.com/travis-heavener/mercury/releases/download/{tag}"
+        # Put ARM64 first to reproduce the ordering that broke older updaters
+        targets = [
+            ("linux", "arm64", "glibc", "Linux_arm64_v1_2_3.tar.gz", "linuxHashArm64"),
+            ("linux", "x86_64", "glibc", "Linux_v1_2_3.tar.gz", "linuxHash"),
+            ("linux", "arm64", "musl", "Linux_musl_arm64_v1_2_3.tar.gz", "linuxMuslHashArm64"),
+            ("linux", "x86_64", "musl", "Linux_musl_x86_64_v1_2_3.tar.gz", "linuxMuslHash"),
+            ("win32", "arm64", "glibc", "Windows_arm64_v1_2_3.zip", "winHashArm64"),
+            ("win32", "x86_64", "glibc", "Windows_v1_2_3.zip", "winHash"),
+        ]
+        assets = [{"name": name, "browser_download_url": f"{base}/{name}"} for _, _, _, name, _ in targets]
+        entry = {"name": tag}
+        for _, _, _, name, key in targets:
+            entry[key] = hashlib.sha256(name.encode()).hexdigest()
+
+        for platform_name, arch, libc, name, _ in targets:
+            for mode in ("api", "direct", "wrong archive"):
+                with self.subTest(name=name, mode=mode), tempfile.TemporaryDirectory() as directory:
+                    config = Path(directory) / "mercury.conf"
+                    config.touch()
+                    args = ["update.py", "--root", directory, "--config", str(config), "--version", tag]
+                    response = BytesIO(json.dumps([entry]).encode())
+                    output = StringIO()
+                    with (
+                        patch.object(update.sys, "argv", args),
+                        patch.object(update.sys, "platform", platform_name),
+                        patch.object(update, "is_mercury_running", return_value=False),
+                        patch.object(update, "get_current_version", return_value="v1.2.2"),
+                        patch.object(update, "get_release_architecture", return_value=arch),
+                        patch.object(update, "get_linux_libc", return_value=libc),
+                        patch.object(update, "fetch_release_info", return_value={"assets": assets},
+                                     side_effect=RuntimeError("API unavailable") if mode == "direct" else None),
+                        patch.object(update.urllib.request, "urlopen", return_value=response),
+                        patch.object(update, "download_file", side_effect=lambda url, dest: dest.write_bytes(
+                            b"wrong archive" if mode == "wrong archive" else url.rsplit("/", 1)[-1].encode()
+                        )) as download,
+                        patch.object(update, "extract_archive", side_effect=RuntimeError("Stop before installation")) as extract,
+                        redirect_stdout(output),
+                        self.assertRaises(SystemExit) as raised,
+                    ):
+                        update.main()
+                    self.assertEqual(raised.exception.code, 1)
+                    self.assertEqual(download.call_args.args[0], f"{base}/{name}")
+                    if mode == "wrong archive":
+                        extract.assert_not_called()
+                        self.assertIn("digest mismatch", output.getvalue())
+                    else:
+                        extract.assert_called_once()
+                        self.assertIn("Verified SHA-256", output.getvalue())
+
     def test_musl_update_requires_published_checksum(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -186,7 +241,6 @@ class TestUpdateUtility(unittest.TestCase):
         try:
             digest = update.compute_sha256(temp_path)
             # Precomputed sha256 for "Mercury Test Content\n"
-            import hashlib
             expected = hashlib.sha256(b"Mercury Test Content\n").hexdigest()
             self.assertEqual(digest, expected)
         finally:
@@ -356,12 +410,7 @@ class TestUpdateUtility(unittest.TestCase):
         if not self.binary_path.exists():
             self.skipTest("Mercury binary not present in bin/")
 
-        # Validate syntax of actual repository config
-        target_conf = self.conf_path if self.conf_path.exists() else self.default_conf_path
-        is_ok, msg = update.validate_config(self.binary_path, target_conf, self.repo_root)
-        if not is_ok and "DocumentRoot" in msg:
-            # User custom config points to an external path not present in test environment; fall back to template
-            is_ok, msg = update.validate_config(self.binary_path, self.default_conf_path, self.repo_root)
+        is_ok, msg = update.validate_config(self.binary_path, self.default_conf_path, self.repo_root)
         self.assertTrue(is_ok, f"Validation failed: {msg}")
 
     def test_validate_config_detects_syntax_errors(self):
@@ -459,15 +508,15 @@ class TestUpdateUtility(unittest.TestCase):
             (root / "logs").mkdir()
 
             shutil.copytree(self.repo_root / "public", root / "public")
-            shutil.copy2(self.binary_path, root / "bin" / self.binary_path.name)
-            shutil.copy2(self.conf_path, root / "conf" / "mercury.conf")
+            shutil.copy2(self.binary_path, root / "bin" / self.binary_name)
+            shutil.copy2(self.default_conf_path, root / "conf" / "mercury.conf")
             shutil.copy2(self.default_conf_path, root / "conf" / "default" / "mercury.conf")
-            shutil.copy2(self.repo_root / "conf" / "mimes.conf", root / "conf" / "mimes.conf")
+            shutil.copy2(self.repo_root / "conf" / "default" / "mimes.conf", root / "conf" / "mimes.conf")
             (root / "version.txt").write_text("Mercury v0.35.0\n")
             (root / "version.txt").chmod(0o600)
 
             orig_conf_bytes = (root / "conf" / "mercury.conf").read_bytes()
-            orig_bin_bytes = (root / "bin" / self.binary_path.name).read_bytes()
+            orig_bin_bytes = (root / "bin" / self.binary_name).read_bytes()
             orig_version_text = (root / "version.txt").read_text()
             (root / "conf" / "html").mkdir(parents=True, exist_ok=True)
             (root / "conf" / "html" / "404.html").write_text("Old 404")
@@ -477,7 +526,7 @@ class TestUpdateUtility(unittest.TestCase):
             payload = root / "payload"
             (payload / "bin").mkdir(parents=True)
             (payload / "conf" / "html").mkdir(parents=True)
-            shutil.copy2(self.binary_path, payload / "bin" / self.binary_path.name)
+            shutil.copy2(self.binary_path, payload / "bin" / self.binary_name)
             (payload / "version.txt").write_text("Mercury v0.36.0\n")
             (payload / "version.txt").chmod(0o644)
             (payload / "conf" / "html" / "404.html").write_text("New 404")
@@ -504,7 +553,7 @@ class TestUpdateUtility(unittest.TestCase):
 
             # Verify files were restored to original state
             self.assertEqual((root / "conf" / "mercury.conf").read_bytes(), orig_conf_bytes)
-            self.assertEqual((root / "bin" / self.binary_path.name).read_bytes(), orig_bin_bytes)
+            self.assertEqual((root / "bin" / self.binary_name).read_bytes(), orig_bin_bytes)
             self.assertEqual((root / "version.txt").read_text(), orig_version_text)
             if sys.platform not in ("win32", "cygwin"):
                 self.assertEqual((root / "version.txt").stat().st_mode & 0o777, 0o600)
@@ -518,6 +567,33 @@ class TestUpdateUtility(unittest.TestCase):
             # Verify config backup remains available for user
             conf_backups = list((root / "conf").glob("mercury.conf.bak.*"))
             self.assertEqual(len(conf_backups), 1)
+
+    def test_updater_script_is_replaced_and_rolled_back(self):
+        for valid in (True, False):
+            with self.subTest(valid=valid), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                (root / "conf").mkdir()
+                config = root / "conf" / "mercury.conf"
+                config.write_text("old config")
+                script = root / "conf" / "update.py"
+                script.write_text("old updater")
+                payload = root / "payload"
+                (payload / "bin").mkdir(parents=True)
+                (payload / "bin" / self.binary_name).write_bytes(b"new binary")
+                (payload / "conf").mkdir()
+                (payload / "conf" / "update.py").write_text("new updater")
+
+                def validate(*args):
+                    self.assertEqual(script.read_text(), "new updater")
+                    return valid, "simulated validation failure"
+
+                with patch.object(update, "validate_config", side_effect=validate):
+                    if valid:
+                        update.apply_update(root, config, payload, "new config", "v1.2.3")
+                    else:
+                        with self.assertRaisesRegex(RuntimeError, "simulated validation failure"):
+                            update.apply_update(root, config, payload, "new config", "v1.2.3")
+                self.assertEqual(script.read_text(), "new updater" if valid else "old updater")
 
     def test_rollback_removes_new_binary_and_preserves_unbacked_asset(self):
         with tempfile.TemporaryDirectory() as temp:

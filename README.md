@@ -60,29 +60,29 @@ The following measurements compare Mercury, Apache, and Nginx under the benchmar
 
 #### Linux (Ubuntu 24.04.5 LTS x86_64, glibc)
 
-| Metric | Mercury (v0.42.0) | Apache (2.4.58) | Nginx (1.24.0) | Comparison (vs. Apache) |
+| Metric | Mercury (v0.42.1) | Apache (2.4.58) | Nginx (1.24.0) | Comparison (vs. Apache) |
 |---|---|---|---|:---:|
-| **Avg. Idle Memory** | **3.1 MB** | 3.0 MB | 4.7 MB | Mercury is 4% heavier |
-| **Avg. Load Memory** | **5.1 MB** | 5.7 MB | 4.9 MB | **Mercury is 12% lighter** |
-| **Avg. Peak Memory** | **5.1 MB** | 6.6 MB | 4.9 MB | **Mercury is 22% lighter** |
-| **Req / Second (1 KB)** | **189,070 rps** | 85,245 rps | 263,938 rps | **Mercury is 122% faster** |
-| **Avg. Latency (mean)** | **0.3 ms** | 0.6 ms | 0.3 ms | **Mercury is 54% lower** |
-| **Avg. Latency (p50)** | **0.1 ms** | 0.5 ms | 0.1 ms | **Mercury is 76% lower** |
-| **Avg. Latency (p99)** | **2.0 ms** | 1.5 ms | 2.6 ms | Mercury is 28% higher |
+| **Avg. Idle Memory** | **3.1 MB** | 3.0 MB | 4.6 MB | Mercury is 2% heavier |
+| **Avg. Load Memory** | **4.9 MB** | 5.0 MB | 4.8 MB | **Mercury is 2% lighter** |
+| **Avg. Peak Memory** | **5.0 MB** | 5.1 MB | 4.8 MB | **Mercury is 1% lighter** |
+| **Req / Second (1 KB)** | **79,787 rps** | 32,134 rps | 95,106 rps | **Mercury is 148% faster** |
+| **Avg. Latency (mean)** | **0.5 ms** | 1.5 ms | 0.6 ms | **Mercury is 64% lower** |
+| **Avg. Latency (p50)** | **0.3 ms** | 1.4 ms | 0.4 ms | **Mercury is 76% lower** |
+| **Avg. Latency (p99)** | **2.9 ms** | 3.2 ms | 3.1 ms | **Mercury is 9% lower** |
 
 Comparison uses Apache as baseline when present, otherwise Nginx.
 
 #### Windows (x64)
 
-| Metric | Mercury (v0.42.0) | Apache (2.4.55) | Nginx (1.31.10) | Comparison (vs. Apache) |
+| Metric | Mercury (v0.42.1) | Apache (2.4.55) | Nginx (1.31.10) | Comparison (vs. Apache) |
 |---|---|---|---|:---:|
-| **Avg. Idle Memory** | **7.1 MB** | 19.8 MB | 25.8 MB | **Mercury is 64% lighter** |
-| **Avg. Load Memory** | **9.3 MB** | 22.7 MB | 26.0 MB | **Mercury is 59% lighter** |
-| **Avg. Peak Memory** | **9.3 MB** | 23.7 MB | 26.0 MB | **Mercury is 61% lighter** |
-| **Req / Second (1 KB)** | **11,442 rps** | 4,932 rps | 11,682 rps | **Mercury is 132% faster** |
-| **Avg. Latency (mean)** | **4.3 ms** | 8.3 ms | 4.3 ms | **Mercury is 47% lower** |
-| **Avg. Latency (p50)** | **3.6 ms** | 5.3 ms | 3.7 ms | **Mercury is 31% lower** |
-| **Avg. Latency (p99)** | **14.9 ms** | 48.8 ms | 13.8 ms | **Mercury is 69% lower** |
+| **Avg. Idle Memory** | **7.0 MB** | 19.7 MB | 25.8 MB | **Mercury is 64% lighter** |
+| **Avg. Load Memory** | **9.2 MB** | 22.8 MB | 26.0 MB | **Mercury is 60% lighter** |
+| **Avg. Peak Memory** | **9.3 MB** | 23.8 MB | 26.0 MB | **Mercury is 61% lighter** |
+| **Req / Second (1 KB)** | **11,446 rps** | 4,885 rps | 11,435 rps | **Mercury is 134% faster** |
+| **Avg. Latency (mean)** | **4.3 ms** | 8.8 ms | 4.4 ms | **Mercury is 51% lower** |
+| **Avg. Latency (p50)** | **3.7 ms** | 5.6 ms | 3.8 ms | **Mercury is 34% lower** |
+| **Avg. Latency (p99)** | **14.7 ms** | 34.1 ms | 14.1 ms | **Mercury is 57% lower** |
 
 Comparison uses Apache as baseline when present, otherwise Nginx.
 
@@ -204,18 +204,20 @@ python conf\update.py
 
 The updater safely stages the latest release in an isolated temporary directory, creates a timestamped backup of your configuration (`conf/mercury.conf.bak.<timestamp>`), reconciles any newly introduced XML settings without overwriting your custom ports, rules, or security salts, validates the updated binary syntax w/ `-t`, and automatically rolls back if syntax verification fails.
 
-#### Upgrading to v0.42.0 from an earlier release
+The updater also installs the archive's copy of `conf/update.py` and restores the previous copy if installation rolls back.
 
-Earlier updaters can detect v0.42.0, but they select the first archive for your operating system. Now that each operating system has multiple archives, use `--archive` for this one-time upgrade to select the x64 build explicitly.
+#### Recovering from an archive checksum mismatch on x64
 
-Stop Mercury, download `Linux_v0_42_0.tar.gz` (x86_64 glibc) or `Windows_v0_42_0.zip` (x64) from the [v0.42.0 release](https://github.com/travis-heavener/mercury/releases/tag/v0.42.0), and compare the archive's SHA-256 digest with the release notes. Then run the appropriate command from your existing Mercury installation, replacing the example path with the location of the downloaded archive:
+Updaters from before v0.42.0 can mistakenly pick an ARM64 archive on x64. Older upgrades also left `conf/update.py` in place, so your installation can still have that script even if Mercury reports v0.42.0 or later. Use `--archive` to select the correct build explicitly.
+
+Stop Mercury and download the x64 archive for your target version from [GitHub Releases](https://github.com/travis-heavener/mercury/releases). For v0.42.1, use `Linux_v0_42_1.tar.gz` (x86_64 glibc) or `Windows_v0_42_1.zip` (x64). Compare its SHA-256 digest with the release notes, then run the appropriate command from your existing installation:
 
 ```bash
 # Linux
-python3 conf/update.py --archive /path/to/Linux_v0_42_0.tar.gz
+python3 conf/update.py --archive /path/to/Linux_v0_42_1.tar.gz
 
 # Windows
-python conf\update.py --archive "C:\path\to\Windows_v0_42_0.zip"
+python conf\update.py --archive "C:\path\to\Windows_v0_42_1.zip"
 ```
 
 Extract the verified archive and copy its `conf/update.py` over the copy in your existing installation. The older updater leaves that file in place during an upgrade. Use the new copy for future automatic updates. It selects the archive for your architecture and, on Linux, your libc.

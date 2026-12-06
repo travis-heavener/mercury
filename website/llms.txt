@@ -22,7 +22,7 @@ Pre-compiled 64-bit binaries are available on GitHub Releases. ARM64 and musl ar
 
 Windows archives contain `bin/mercury.exe`; all Linux archives contain `bin/mercury`. CI builds glibc releases on Ubuntu 22.04 (glibc 2.35+) and musl releases on Alpine Linux. Linux releases v0.28.4–v0.29.2 use the prefix `Debian_` instead of `Linux_`.
 
-Compare download digests against SHA-256 hashes in the release notes or `releases.json`. For the one-time upgrade from an older x64 installation to v0.42.0, follow the README's upgrade instructions, including replacing the old updater.
+Compare download digests against SHA-256 hashes in the release notes or `releases.json`. If an x64 installation still has a pre-v0.42.0 updater, follow the README's checksum mismatch recovery instructions to install the matching archive and replace the updater.
 
 Download URL format:
 `https://github.com/travis-heavener/mercury/releases/download/<TAG>/<FILENAME>`

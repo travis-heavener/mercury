@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.42.2] - 2026-12-06
+- Fix: update script now is overwritten by version from each release, restoring existing script if the update process fails
+
+## [0.42.1] - 2026-12-06
+- Changed: OpenSSL bump from v4.1.0 to v4.1.1
+- Changed: LLVM MinGW bump from 20260616 to 20261202
+
 ## [0.42.0] - 2026-12-03
 - Added: ARM64 builds for Linux & Windows, with dedicated GitHub CI workflow to run the same test suite as x86_64 (#548)
 - Added: musl libc support for Linux x86_64 and ARM64, including Alpine CI tests, release archives, and updater selection (#549)
