@@ -11,6 +11,8 @@ from dataclasses import asdict, dataclass, field
 import glob
 import http.client
 import json
+import multiprocessing
+import queue
 import os
 import platform
 import re
@@ -405,8 +407,57 @@ class LoadGenerator:
     def _run_python(
         host: str, port: int, path: str, concurrency: int, duration: int
     ) -> Tuple[float, float, float, float]:
+        # Distribute connections across processes and pool individual latency samples
+        ctx = multiprocessing.get_context("spawn")
+        count = min(concurrency, max(1, min(4, os.cpu_count() or 1)))
+        start = ctx.Event()
+        ready = ctx.Queue()
+        results = ctx.Queue()
+        deadline = ctx.Value("d", 0.0)
+        processes = []
+        try:
+            for index in range(count):
+                clients = concurrency // count + (index < concurrency % count)
+                process = ctx.Process(target=_python_load_process,
+                                      args=(host, port, path, clients, start, ready, deadline, results))
+                process.start()
+                processes.append(process)
+            for _ in processes:
+                ready.get(timeout=30)
+            start_actual = time.perf_counter()
+            deadline.value = start_actual + duration
+            start.set()
+            parts = [results.get(timeout=duration + 30) for _ in processes]
+            for process in processes:
+                process.join(timeout=10)
+                if process.exitcode != 0:
+                    raise RuntimeError("Python load generator process failed")
+            failures = [part[1] for part in parts if part[0] == "error"]
+            if failures:
+                raise RuntimeError("; ".join(failures))
+            samples = [sample for _, values, _ in parts for sample in values]
+            if not samples:
+                raise RuntimeError("Load generator completed without successful requests")
+            samples.sort()
+            elapsed = max(duration, max(part[2] for part in parts) - start_actual)
+            return (len(samples) / elapsed, sum(samples) / len(samples),
+                    samples[int(len(samples) * 0.50)], samples[int(len(samples) * 0.99)])
+        except queue.Empty as exc:
+            raise RuntimeError("Python load generator process timed out") from exc
+        finally:
+            start.set()
+            for process in processes:
+                if process.is_alive():
+                    process.terminate()
+                process.join()
+            ready.close()
+            results.close()
+
+    @staticmethod
+    def _run_python_part(
+        host: str, port: int, path: str, concurrency: int, stop_time: float
+    ):
         # Returns (rps, mean_ms, p50_ms, p99_ms) via high-performance raw-socket keep-alive client
-        stop_time = time.perf_counter() + duration
 
         # Pre-encode HTTP GET request buffer to eliminate per-request formatting overhead
         request_bytes = (
@@ -620,8 +671,6 @@ class LoadGenerator:
                 stats_list.append((local_reqs, local_latencies, failed_reqs))
                 error_counts.update(local_errors)
 
-        # Record start timestamp across worker pool
-        start_actual = time.perf_counter()
         threads = []
 
         # Spawn worker thread pool matching requested concurrency
@@ -638,9 +687,7 @@ class LoadGenerator:
         # Record completion timestamp across worker pool
         end_actual = time.perf_counter()
 
-        # Compute aggregate throughput and elapsed duration
-        elapsed = max(0.001, end_actual - start_actual)
-        total_reqs = sum(reqs for reqs, _, _ in stats_list)
+        # Collect individual latency samples across worker threads
         all_latencies = [lat for _, lats, _ in stats_list for lat in lats]
 
         failures = sum(errors for _, _, errors in stats_list)
@@ -649,23 +696,19 @@ class LoadGenerator:
             raise RuntimeError(
                 f"Python load generator recorded {failures} failed requests; discard trial. {details}"
             )
-        rps = total_reqs / elapsed
+        return all_latencies, end_actual
 
-        # Extract and sort aggregated latencies for percentile calculations
-        if all_latencies:
-            all_latencies.sort()
-            # Compute mean, p50, and p99 percentiles
-            mean_ms = sum(all_latencies) / len(all_latencies)
-            idx_50 = int(len(all_latencies) * 0.50)
-            idx_99 = int(len(all_latencies) * 0.99)
-            p50_ms = all_latencies[min(idx_50, len(all_latencies) - 1)]
-            p99_ms = all_latencies[min(idx_99, len(all_latencies) - 1)]
-        else:
-            mean_ms = p50_ms = p99_ms = 0.0
 
-        if rps <= 0:
-            raise RuntimeError("Load generator completed without successful requests")
-        return (rps, mean_ms, p50_ms, p99_ms)
+# Run one process share after parent starts common measurement window
+def _python_load_process(host, port, path, concurrency, start, ready, deadline, results):
+    try:
+        ready.put(True)
+        if not start.wait(30):
+            raise RuntimeError("Timed out waiting for benchmark start")
+        samples, ended = LoadGenerator._run_python_part(host, port, path, concurrency, deadline.value)
+        results.put(("ok", samples, ended))
+    except Exception as exc:
+        results.put(("error", str(exc), 0.0))
 
 
 # ============================================================================
