@@ -482,12 +482,26 @@ class LoadGenerator:
             failed_reqs = 0
             local_errors = Counter()
             buf = bytearray()
+            phase = "connect"
 
             # Connect socket and enable TCP_NODELAY to disable Nagle's algorithm
             def get_conn():
+                nonlocal phase
+                phase = "connect"
                 s = socket.create_connection((host, port), timeout=5)
                 s.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
                 return s
+
+            # Identify socket operation responsible for failed request
+            def send_request():
+                nonlocal phase
+                phase = "send"
+                sock.sendall(request_bytes)
+
+            def receive_response():
+                nonlocal phase
+                phase = "receive"
+                return sock.recv(65536)
 
             # Attempt initial connection before entering timed loop
             try:
@@ -506,17 +520,17 @@ class LoadGenerator:
 
                     # Transmit full request buffer in single write, retrying once on stale socket
                     try:
-                        sock.sendall(request_bytes)
+                        send_request()
                     except OSError:
                         if is_reused:
                             try:
                                 sock.close()
                             except Exception:
                                 pass
+                            is_reused = False
                             sock = get_conn()
                             buf.clear()
-                            sock.sendall(request_bytes)
-                            is_reused = False
+                            send_request()
                         else:
                             raise
 
@@ -590,7 +604,7 @@ class LoadGenerator:
                             else:
                                 if is_close:
                                     while True:
-                                        chunk = sock.recv(65536)
+                                        chunk = receive_response()
                                         if not chunk:
                                             break
                                     del buf[:]
@@ -599,17 +613,17 @@ class LoadGenerator:
                                 break
 
                         try:
-                            chunk = sock.recv(65536)
+                            chunk = receive_response()
                         except (ConnectionResetError, ConnectionAbortedError):
                             if is_reused and len(buf) == 0:
                                 try:
                                     sock.close()
                                 except Exception:
                                     pass
+                                is_reused = False
                                 sock = get_conn()
                                 buf.clear()
-                                sock.sendall(request_bytes)
-                                is_reused = False
+                                send_request()
                                 continue
                             raise
 
@@ -619,10 +633,10 @@ class LoadGenerator:
                                     sock.close()
                                 except Exception:
                                     pass
+                                is_reused = False
                                 sock = get_conn()
                                 buf.clear()
-                                sock.sendall(request_bytes)
-                                is_reused = False
+                                send_request()
                                 continue
                             raise ConnectionResetError("Server closed connection")
                         buf.extend(chunk)
@@ -653,7 +667,7 @@ class LoadGenerator:
                     buf.clear()
 
                     failed_reqs += 1
-                    local_errors[f"{type(exc).__name__}: {exc}"] += 1
+                    local_errors[f"{phase} ({'reused' if is_reused else 'new'} connection): {type(exc).__name__}: {exc}"] += 1
                     consecutive_errors += 1
                     # Throttle briefly when encountering consecutive connection failures
                     if consecutive_errors >= 5:
