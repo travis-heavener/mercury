@@ -410,6 +410,8 @@ class LoadGenerator:
         # Distribute connections across processes and pool individual latency samples
         ctx = multiprocessing.get_context("spawn")
         count = min(concurrency, max(1, min(4, os.cpu_count() or 1)))
+        if os.environ.get("MERCURY_BENCHMARK_PYTHON_PROCESSES") == "1":
+            count = 1
         start = ctx.Event()
         ready = ctx.Queue()
         results = ctx.Queue()
@@ -422,8 +424,10 @@ class LoadGenerator:
                                       args=(host, port, path, clients, start, ready, deadline, results))
                 process.start()
                 processes.append(process)
-            for _ in processes:
-                ready.get(timeout=30)
+            for _ in range(concurrency):
+                message = ready.get(timeout=30)
+                if message:
+                    raise RuntimeError(f"Python load generator connection setup failed: {message}")
             start_actual = time.perf_counter()
             deadline.value = start_actual + duration
             start.set()
@@ -455,9 +459,9 @@ class LoadGenerator:
 
     @staticmethod
     def _run_python_part(
-        host: str, port: int, path: str, concurrency: int, stop_time: float
+        host: str, port: int, path: str, concurrency: int, start, ready, deadline
     ):
-        # Returns (rps, mean_ms, p50_ms, p99_ms) via high-performance raw-socket keep-alive client
+        # Return per-request latency samples and completion time for process share
 
         # Pre-encode HTTP GET request buffer to eliminate per-request formatting overhead
         request_bytes = (
@@ -506,8 +510,14 @@ class LoadGenerator:
             # Attempt initial connection before entering timed loop
             try:
                 sock = get_conn()
-            except Exception:
-                pass
+                ready.put("")
+            except Exception as exc:
+                ready.put(f"{type(exc).__name__}: {exc}")
+                return
+            if not start.wait(30):
+                sock.close()
+                return
+            stop_time = deadline.value
 
             # Execute timed keep-alive request loop until deadline
             while time.perf_counter() < stop_time:
@@ -657,6 +667,9 @@ class LoadGenerator:
                             pass
                         sock = None
                 except (OSError, RuntimeError) as exc:
+                    received = len(buf)
+                    request_age = time.perf_counter() - t0
+                    remaining = stop_time - t0
                     # Close socket and clear buffer on failure
                     if sock:
                         try:
@@ -667,7 +680,7 @@ class LoadGenerator:
                     buf.clear()
 
                     failed_reqs += 1
-                    local_errors[f"{phase} ({'reused' if is_reused else 'new'} connection): {type(exc).__name__}: {exc}"] += 1
+                    local_errors[f"{phase} ({'reused' if is_reused else 'new'} connection, {received} bytes buffered, request age {request_age:.3f}s, {remaining:.3f}s until deadline at start): {type(exc).__name__}: {exc}"] += 1
                     consecutive_errors += 1
                     # Throttle briefly when encountering consecutive connection failures
                     if consecutive_errors >= 5:
@@ -716,10 +729,7 @@ class LoadGenerator:
 # Run one process share after parent starts common measurement window
 def _python_load_process(host, port, path, concurrency, start, ready, deadline, results):
     try:
-        ready.put(True)
-        if not start.wait(30):
-            raise RuntimeError("Timed out waiting for benchmark start")
-        samples, ended = LoadGenerator._run_python_part(host, port, path, concurrency, deadline.value)
+        samples, ended = LoadGenerator._run_python_part(host, port, path, concurrency, start, ready, deadline)
         results.put(("ok", samples, ended))
     except Exception as exc:
         results.put(("error", str(exc), 0.0))
@@ -1645,7 +1655,9 @@ class BenchmarkSuite:
             concurrency=self.concurrency,
             payload_name=display_name,
             payload_size_bytes=size_bytes,
-            tool_used=self.tool,
+            tool_used=("python (1 process)" if self.tool == "python" and
+                       os.environ.get("MERCURY_BENCHMARK_PYTHON_PROCESSES") == "1" else
+                       "python (multiprocess)" if self.tool == "python" else self.tool),
             trials=self.trials,
             worker_thread_limit=ServerSupervisor.worker_threads_for(self.concurrency),
             linux_libc=linux_libc,

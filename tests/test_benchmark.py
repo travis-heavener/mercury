@@ -150,7 +150,7 @@ class LoadTests(unittest.TestCase):
         thread.start()
         try:
             port = server.server_port
-            with self.assertRaisesRegex(RuntimeError, "failed requests"):
+            with self.assertRaisesRegex(RuntimeError, r"receive \(reused connection, \d+ bytes buffered, request age"):
                 bench.LoadGenerator._run_python(
                     "127.0.0.1", port, "/", concurrency=1, duration=0.2
                 )

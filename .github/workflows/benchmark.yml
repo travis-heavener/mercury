@@ -16,6 +16,13 @@ on:
         description: "Published release tag (required when Custom is selected, e.g. v0.42.2)"
         required: false
         type: string
+      python_processes:
+        description: "Python load generator processes (only when Python is selected)"
+        type: choice
+        default: auto
+        options:
+          - auto
+          - '1'
       trials:
         description: "Number of trials to average per server"
         required: false
@@ -40,6 +47,9 @@ on:
 permissions:
   actions: read
   contents: read
+
+env:
+  MERCURY_BENCHMARK_PYTHON_PROCESSES: ${{ inputs.python_processes }}
 
 jobs:
   resolve-target:
@@ -408,6 +418,7 @@ jobs:
             --workdir /workspace \
             --env "BENCH_UID=$(id -u)" \
             --env BENCH_SERVERS --env BENCH_TRIALS --env BENCH_DURATION \
+            --env MERCURY_BENCHMARK_PYTHON_PROCESSES \
             --env "BENCH_VERSION=$version" \
             alpine:3.24.4 sh -eu -c '
               apk add --no-cache apache2 nginx py3-psutil python3 su-exec

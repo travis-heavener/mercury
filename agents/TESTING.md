@@ -186,6 +186,8 @@ When fixing a bug or adding a feature:
 
 Run the suite as an unprivileged user. It requires Python 3.9+ and `psutil` (`python -m pip install psutil`); `wrk` and `hey` are optional. Defaults are five fresh-process trials per discovered server, ten seconds of measured load, fifty clients, and two hundred warmup requests per trial.
 
+Set `MERCURY_BENCHMARK_PYTHON_PROCESSES=1` to compare the Python client in one process against its default multiprocess mode. The benchmark workflow exposes this as `python_processes`; reports identify the selected mode. This comparison uses the same synchronized client implementation in both modes.
+
 ### Runtime setup and diagnostics
 
 The runner generates absolute-path configs in `logs/benchmark/` from templates in `tests/conf_files/benchmark/`, and binds IPv4 loopback ports 8080 (Mercury), 8082 (Apache), and 8084 (Nginx). Paths containing spaces are supported. Apache uses its installed modules, selecting event MPM on Linux and winnt MPM on Windows. On Windows, discovery searches real Chocolatey installations before PATH shims; executable overrides are available.
