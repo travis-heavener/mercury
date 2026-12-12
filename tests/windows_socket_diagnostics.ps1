@@ -1,6 +1,7 @@
 # Collect socket resource diagnostics without changing test outcome
 $ErrorActionPreference = 'Continue'
 
+Write-Host "=== Windows socket snapshot $(Get-Date -Format o) ==="
 Write-Host '=== Windows TCP port ranges ==='
 netsh int ipv4 show dynamicport tcp
 netsh int ipv6 show dynamicport tcp
@@ -11,6 +12,10 @@ Write-Host '=== TCP connection counts by state ==='
 $connections = @(Get-NetTCPConnection -ErrorAction Continue)
 $connections | Group-Object State | Sort-Object Count -Descending |
     Format-Table Name, Count -AutoSize
+
+Write-Host '=== TCP connection counts by state and owning process ==='
+$connections | Group-Object State, OwningProcess | Sort-Object Count -Descending |
+    Select-Object -First 30 Name, Count | Format-Table -AutoSize
 
 Write-Host '=== Loopback connections by remote port and state ==='
 $connections | Where-Object { $_.RemoteAddress -in @('127.0.0.1', '127.0.0.2', '::1') } |

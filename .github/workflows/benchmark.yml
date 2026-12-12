@@ -624,6 +624,8 @@ jobs:
           }
       - name: Run Windows ARM64 Benchmark
         if: steps.availability.outputs.available == 'true'
+        env:
+          MERCURY_BENCHMARK_SOCKET_DIAGNOSTICS: '1'
         run: |
           Copy-Item conf/default/mimes.conf conf/mimes.conf
           $version = $env:RELEASE_TAG
@@ -634,6 +636,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Emulated server verification failed' }
           $heyDir = Join-Path $PWD 'benchmark-tools/windows-arm64'
           $env:PATH = "$heyDir;$env:PATH"
+          New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
+          & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-before.log
           python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
             --duration $env:BENCH_DURATION --mercury-version $version `
             --output-format markdown,json --output windows-arm64-results.md
