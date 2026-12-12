@@ -385,7 +385,7 @@ class SupervisorTests(unittest.TestCase):
         self.assertGreater(rps, 0)
 
     def test_runtime_thread_limits_follow_requested_concurrency(self):
-        for concurrency, expected in [(1, 20), (50, 60), (100, 110)]:
+        for concurrency, expected, winnt in [(1, 20, 150), (50, 60, 150), (100, 110, 150), (200, 210, 210)]:
             with self.subTest(concurrency=concurrency):
                 supervisor = bench.ServerSupervisor(
                     "mercury",
@@ -402,7 +402,7 @@ class SupervisorTests(unittest.TestCase):
                 self.assertGreater(limit, concurrency)
                 self.assertGreater(limit, int(generated.findtext("IdleThreadsPerChild")))
 
-                # Keep both Apache MPMs and ThreadLimit aligned with Mercury ceiling
+                # Verify separate Apache worker ceilings for Linux and Windows
                 supervisor.name = "apache"
                 supervisor.conf_file = str(REPO_ROOT / "tests/conf_files/benchmark/apache.conf")
                 with mock.patch.object(
@@ -412,10 +412,12 @@ class SupervisorTests(unittest.TestCase):
                 ):
                     content = Path(supervisor._prepare_config()).read_text()
 
-                self.assertEqual(content.count(f"ThreadsPerChild {expected}"), 2)
+                self.assertIn(f"ThreadsPerChild {expected}\n", content.split("<IfModule mpm_winnt_module>")[0])
+                self.assertIn(f"ThreadsPerChild {winnt}\n", content.split("<IfModule mpm_winnt_module>")[1])
                 self.assertIn(f"ThreadLimit {expected}", content)
                 self.assertIn(f"MaxRequestWorkers {expected}", content)
                 self.assertNotIn("@WORKER_THREADS@", content)
+                self.assertNotIn("@WINNT_WORKER_THREADS@", content)
 
                 # Verify Nginx template replacement and file cache directive
                 supervisor.name = "nginx"

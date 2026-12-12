@@ -680,6 +680,8 @@ class LoadGenerator:
 class ServerSupervisor:
     """Manages server startup, socket readiness, diagnostics, and process cleanup"""
 
+    APACHE_WINNT_MIN_THREADS = 150
+
     def __init__(
         self,
         name: str,
@@ -801,7 +803,7 @@ class ServerSupervisor:
         with open(source, encoding="utf-8") as handle:
             content = handle.read()
 
-        # Match threaded ceilings and preserve Nginx event-driven connection handling
+        # Set worker limits for each server's connection model
         values = {
             "REPO_ROOT": self._config_path(self.repo_root),
             "WORKER_THREADS": str(self.worker_threads),
@@ -810,6 +812,7 @@ class ServerSupervisor:
         }
         if self.name == "apache":
             values.update(self._apache_config_values())
+            values["WINNT_WORKER_THREADS"] = str(max(self.APACHE_WINNT_MIN_THREADS, self.worker_threads))
 
         for key, value in values.items():
             content = content.replace(f"@{key}@", value)
@@ -1339,12 +1342,17 @@ class OutputFormatter:
             lines.append("\nComparison uses Apache as baseline when present, otherwise Nginx.")
         if results.skipped_servers:
             lines.append("\nSkipped missing servers: " + ", ".join(results.skipped_servers) + ".")
+        windows_apache = ""
+        if results.platform_name == "Windows" and "apache" in results.summaries:
+            worker_limit = max(ServerSupervisor.APACHE_WINNT_MIN_THREADS, results.worker_thread_limit)
+            windows_apache = f"Windows Apache worker limit={worker_limit}. "
         lines.append(
             f"\n*Baseline averages across {results.trials} trials over loopback "
             f"using tests/conf_files/benchmark; tool={results.tool_used}, "
             f"concurrency={results.concurrency}, duration={results.duration_seconds}s, "
             f"payload={results.payload_size_bytes} bytes, "
-            f"threaded worker limit={results.worker_thread_limit}. "
+            f"Mercury and Linux Apache worker limit={results.worker_thread_limit}. "
+            f"{windows_apache}"
             "Memory sums resident memory across parent and child processes "
             "(proportional PSS on Linux to avoid double-counting shared pages); "
             "CI results are host-dependent.*"
