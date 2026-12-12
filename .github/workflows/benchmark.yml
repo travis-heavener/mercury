@@ -36,6 +36,10 @@ on:
         required: false
         default: "mercury,apache,nginx"
         type: string
+      trace_windows_arm64:
+        description: "Correlate Mercury and hey request timing on Windows ARM64 (Build, mercury only)"
+        type: boolean
+        default: false
 
 permissions:
   actions: read
@@ -58,6 +62,7 @@ jobs:
           DURATION: ${{ inputs.duration }}
           SERVERS: ${{ inputs.servers }}
           CREATE_PR: ${{ inputs.create_pr }}
+          TRACE_WINDOWS_ARM64: ${{ inputs.trace_windows_arm64 }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
           python3 - <<'PYTHON'
@@ -81,6 +86,10 @@ jobs:
           ]
           if not servers or len(set(servers)) != len(servers) or set(servers) - {"mercury", "apache", "nginx"}:
               raise SystemExit("SERVERS must select mercury,apache,nginx without duplicates")
+          if os.environ["TRACE_WINDOWS_ARM64"] == "true" and (
+              os.environ["RELEASE_TAG"] != "Build" or servers != ["mercury"] or os.environ["CREATE_PR"] == "true"
+          ):
+              raise SystemExit("Windows ARM64 tracing requires Build, servers=mercury, and create_pr=false")
           PYTHON
 
           # Pin single release target for all platform jobs
@@ -213,7 +222,10 @@ jobs:
       CGO_ENABLED: '0'
       GOTOOLCHAIN: local
       HEY_VERSION: v0.1.5
+      TRACE_WINDOWS_ARM64: ${{ inputs.trace_windows_arm64 }}
     steps:
+      - if: inputs.trace_windows_arm64
+        uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.5'
@@ -226,8 +238,15 @@ jobs:
               output="$GITHUB_WORKSPACE/benchmark-tools/$target/hey"
               if [[ "$target" == windows-* ]]; then output+=.exe; fi
               mkdir -p "$(dirname "$output")"
+              build_dir="$source_dir"
+              if [[ "$TRACE_WINDOWS_ARM64" == true && "$target" == windows-arm64 ]]; then
+                  build_dir=$(mktemp -d)
+                  cp -R "$source_dir/." "$build_dir/"
+                  chmod u+w "$build_dir/requester" "$build_dir/requester/requester.go"
+                  patch --fuzz=0 -d "$build_dir" -p1 < "$GITHUB_WORKSPACE/build_tools/benchmark/hey-request-trace.patch"
+              fi
               # Keep Linux client independent of host libc for Alpine runs
-              GOOS="${target%-*}" GOARCH="${target#*-}" go -C "$source_dir" build \
+              GOOS="${target%-*}" GOARCH="${target#*-}" go -C "$build_dir" build \
                   -mod=readonly -trimpath -buildvcs=false -o "$output" .
           done
       - uses: actions/upload-artifact@v7
@@ -626,6 +645,7 @@ jobs:
         if: steps.availability.outputs.available == 'true'
         env:
           MERCURY_BENCHMARK_SOCKET_DIAGNOSTICS: '1'
+          TRACE_WINDOWS_ARM64: ${{ inputs.trace_windows_arm64 }}
         run: |
           Copy-Item conf/default/mimes.conf conf/mimes.conf
           $version = $env:RELEASE_TAG
@@ -637,6 +657,9 @@ jobs:
           $heyDir = Join-Path $PWD 'benchmark-tools/windows-arm64'
           $env:PATH = "$heyDir;$env:PATH"
           New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
+          if ($env:TRACE_WINDOWS_ARM64 -eq 'true') {
+              $env:MERCURY_BENCHMARK_REQUEST_TRACE = '1'
+          }
           & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-before.log
           python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
             --duration $env:BENCH_DURATION --mercury-version $version `

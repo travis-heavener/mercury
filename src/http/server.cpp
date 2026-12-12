@@ -1,6 +1,7 @@
 #include "server.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <iostream>
 
@@ -9,8 +10,9 @@
 #include "../util/metrics/metrics.hpp"
 #include "../util/system/ratelimit.hpp"
 
-#include "telemetry/stats.hpp"
 #include "fastcgi/client.hpp"
+#include "telemetry/benchmark_trace.hpp"
+#include "telemetry/stats.hpp"
 #include "version/handler_1_1.hpp"
 #include "version/handler_1_0.hpp"
 #include "version/handler_0_9.hpp"
@@ -392,6 +394,7 @@ namespace http {
     }
 
     void Server::acceptLoop() {
+        const bool traceConnections = BenchmarkTrace::enabled() && !useTLS;
         while (!this->isExiting) {
             struct sockaddr_storage clientAddr;
             socklen_t clientLen = sizeof(clientAddr);
@@ -408,8 +411,21 @@ namespace http {
             const int client = this->acceptConnection(clientAddr, clientLen);
             if (client < 0) continue;
 
+            std::shared_ptr<BenchmarkTrace> pTrace;
+            if (traceConnections && clientAddr.ss_family == AF_INET) {
+                const auto& peer = reinterpret_cast<const struct sockaddr_in&>(clientAddr);
+                if (peer.sin_addr.s_addr == htonl(INADDR_LOOPBACK)) {
+                    try {
+                        pTrace = BenchmarkTrace::accept(ntohs(peer.sin_port));
+                    } catch (const std::exception& e) {
+                        std::fprintf(stderr, "benchmark_server trace setup failed: %s\n", e.what());
+                    }
+                }
+            }
+
             // Track the socket before queueing it so shutdown can wake pending clients
             if (!this->trackClient(client)) {
+                if (pTrace) pTrace->closed();
                 closeSocket(client);
                 continue;
             }
@@ -424,10 +440,11 @@ namespace http {
             const auto timeout = std::chrono::seconds(conf::KEEP_ALIVE_TIMEOUT);
             try {
                 if (threadPool.enqueue(
-                    [self, client, ip = std::string(clientIPStr)]() {
-                        self->handleReqs(client, ip);
+                    [self, client, ip = std::string(clientIPStr), pTrace]() {
+                        self->handleReqs(client, ip, pTrace);
                     },
-                    [self, client]() {
+                    [self, client, pTrace]() {
+                        if (pTrace) pTrace->closed();
                         self->untrackClient(client);
                         self->closeSocket(client);
                     },
@@ -436,15 +453,18 @@ namespace http {
                 ERROR_LOG << "Failed to queue client: " << e.what() << std::endl;
             }
             // Queueing failed; ownership never reached a worker, so clean up here
+            if (pTrace) pTrace->closed();
             untrackClient(client);
             closeSocket(client);
         }
     }
 
     // Handle all requests on one connection, retaining any pipelined bytes
-    void Server::handleReqs(const int client, const std::string clientIPStr) {
+    void Server::handleReqs(const int client, const std::string clientIPStr,
+                            const std::shared_ptr<BenchmarkTrace>& pTrace) {
         SSL* pSSL = nullptr;
         try {
+            if (pTrace) pTrace->workerStarted();
             // Skip clients that were queued before shutdown began
             if (isExiting) throw http::Exception();
 
@@ -471,8 +491,15 @@ namespace http {
 
             // Pass socket writes to Response, which retries partial writes
             size_t bytesSent = 0;
+            bool firstWriteAttempted = false;
             std::function<ssize_t(const char*, const size_t)> sendFunc = [&](const char* data, size_t size) {
+                const bool firstWrite = pTrace && !firstWriteAttempted;
+                if (firstWrite) {
+                    firstWriteAttempted = true;
+                    pTrace->writingHeaders();
+                }
                 const ssize_t written = writeClientSock(client, pSSL, data, size);
+                if (firstWrite && written > 0) pTrace->firstBytesSent();
                 if (written > 0) bytesSent += static_cast<size_t>(written);
                 return written;
             };
@@ -582,6 +609,8 @@ namespace http {
             // Process requests until the connection limit, shutdown, or an error
             while (requestsLeft > 0 && !isExiting) {
                 bytesSent = 0;
+                firstWriteAttempted = false;
+                if (pTrace) pTrace->readHeaders();
                 // Start buffered requests immediately without waiting for another read
                 if (trackLatency) requestStartTime = std::chrono::steady_clock::now();
                 size_t headerEnd;
@@ -634,6 +663,17 @@ namespace http {
                         reject(400);
                         break;
                     }
+                }
+
+                if (pTrace) {
+                    unsigned long long id = 0;
+                    const auto header = reqHeaders.find("X-MERCURY-BENCHMARK-ID");
+                    if (header != reqHeaders.end()) {
+                        const auto* pEnd = header->second.data() + header->second.size();
+                        const auto parsed = std::from_chars(header->second.data(), pEnd, id);
+                        if (parsed.ec != std::errc{} || parsed.ptr != pEnd) id = 0;
+                    }
+                    pTrace->headersRead(id);
                 }
 
                 // Reject unsupported transfer coding and malformed Content-Length
@@ -873,6 +913,7 @@ namespace http {
         }
 
         // Release TLS state and the tracked socket on every exit path
+        if (pTrace) pTrace->closed();
         closeClientSocket(client, pSSL);
     }
 

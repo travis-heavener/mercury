@@ -41,6 +41,8 @@ typedef unsigned short port_t;
 
 namespace http {
 
+    class BenchmarkTrace;
+
     class Server : public std::enable_shared_from_this<Server> {
         public:
             Server(const port_t port, const bool useTLS);
@@ -56,7 +58,7 @@ namespace http {
 
             int init();
             void acceptLoop();
-            void handleReqs(const int, const std::string);
+            void handleReqs(const int, const std::string, const std::shared_ptr<BenchmarkTrace>& = {});
             void kill();
             std::unique_ptr<Response> genResponse(Request&);
             void getUsageInfo(size_t& usedThreads, size_t& totalThreads, size_t& pendingConnections);

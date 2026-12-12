@@ -374,7 +374,7 @@ class LoadGenerator:
             or any(code != "200" and int(count) > 0 for code, count in statuses)
             or "Error distribution:" in out
         ):
-            raise RuntimeError(f"hey reported failed requests or missing status counts:\n{out}")
+            raise RuntimeError(f"hey reported failed requests or missing status counts:\n{out}{res.stderr}")
 
         # Initialize metric accumulators
         rps = mean_ms = p50_ms = p99_ms = 0.0

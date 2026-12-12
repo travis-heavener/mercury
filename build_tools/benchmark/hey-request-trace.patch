@@ -1,0 +1,61 @@
+--- a/requester/requester.go
++++ b/requester/requester.go
+@@ -20,0 +21 @@
++	"fmt"
+@@ -25,0 +27 @@
++	"strconv"
+@@ -26,0 +29 @@
++	"sync/atomic"
+@@ -145,0 +149,13 @@
++var benchmarkTraceEnabled = os.Getenv("MERCURY_BENCHMARK_REQUEST_TRACE") == "1"
++var benchmarkRequestID atomic.Uint64
++
++type benchmarkTrace struct {
++	mu                                 sync.Mutex
++	id                                 uint64
++	local                              string
++	reused                             bool
++	attempts                           int
++	started, gotConn, wrote, firstByte int64
++	writeErr                           error
++}
++
+@@ -157,0 +174,6 @@
++	// Tag requests and retain client stages until an error occurs.
++	var diagnostic *benchmarkTrace
++	if benchmarkTraceEnabled {
++		diagnostic = &benchmarkTrace{id: benchmarkRequestID.Add(1), started: time.Now().UnixMicro()}
++		req.Header.Set("X-Mercury-Benchmark-ID", strconv.FormatUint(diagnostic.id, 10))
++	}
+@@ -172,0 +195,9 @@
++			if diagnostic != nil {
++				diagnostic.mu.Lock()
++				diagnostic.local = connInfo.Conn.LocalAddr().String()
++				diagnostic.reused = connInfo.Reused
++				diagnostic.attempts++
++				diagnostic.gotConn = time.Now().UnixMicro()
++				diagnostic.wrote, diagnostic.firstByte, diagnostic.writeErr = 0, 0, nil
++				diagnostic.mu.Unlock()
++			}
+@@ -176,0 +208,6 @@
++			if diagnostic != nil {
++				diagnostic.mu.Lock()
++				diagnostic.wrote = time.Now().UnixMicro()
++				diagnostic.writeErr = w.Err
++				diagnostic.mu.Unlock()
++			}
+@@ -180,0 +218,5 @@
++			if diagnostic != nil {
++				diagnostic.mu.Lock()
++				diagnostic.firstByte = time.Now().UnixMicro()
++				diagnostic.mu.Unlock()
++			}
+@@ -184,0 +227,8 @@
++	if diagnostic != nil && err != nil {
++		diagnostic.mu.Lock()
++		fmt.Fprintf(os.Stderr, "benchmark_client request_id=%d local=%q reused=%t attempts=%d start_us=%d got_conn_us=%d wrote_us=%d first_byte_us=%d at_us=%d write_error=%q error=%q\n",
++			diagnostic.id, diagnostic.local, diagnostic.reused, diagnostic.attempts, diagnostic.started,
++			diagnostic.gotConn, diagnostic.wrote, diagnostic.firstByte, time.Now().UnixMicro(),
++			fmt.Sprint(diagnostic.writeErr), err.Error())
++		diagnostic.mu.Unlock()
++	}
