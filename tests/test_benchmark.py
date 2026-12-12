@@ -106,14 +106,10 @@ class LoadTests(unittest.TestCase):
         thread.start()
         try:
             port = server.server_port
-            for mode in ("legacy", "1", "auto"):
-                with self.subTest(mode=mode), mock.patch.dict(
-                    bench.os.environ, {"MERCURY_BENCHMARK_PYTHON_PROCESSES": mode}
-                ), mock.patch.object(bench.os, "cpu_count", return_value=2):
-                    rps, _, _, _ = bench.LoadGenerator._run_python(
-                        "127.0.0.1", port, "/", concurrency=4, duration=0.3
-                    )
-                    self.assertGreater(rps, 0)
+            rps, mean_ms, p50_ms, p99_ms = bench.LoadGenerator._run_python(
+                "127.0.0.1", port, "/", concurrency=4, duration=1
+            )
+            self.assertGreater(rps, 0)
         finally:
             server.shutdown()
             server.server_close()
@@ -154,7 +150,7 @@ class LoadTests(unittest.TestCase):
         thread.start()
         try:
             port = server.server_port
-            with self.assertRaisesRegex(RuntimeError, r"receive \(reused connection, \d+ bytes buffered, request age"):
+            with self.assertRaisesRegex(RuntimeError, "failed requests"):
                 bench.LoadGenerator._run_python(
                     "127.0.0.1", port, "/", concurrency=1, duration=0.2
                 )
@@ -231,7 +227,7 @@ class LoadTests(unittest.TestCase):
                     bench.LoadGenerator._run_wrk("127.0.0.1", 8080, "/", 2, 1)
 
         # Validate hey seconds conversion and response status accounting
-        hey = "Requests/sec: 500\nAverage: 0.002 secs\n50% in 0.001 secs\n99% in 0.010 secs\n[200] 500 responses\n"
+        hey = "Requests/sec: 500\nAverage: 0.002 secs\n50%% in 0.001 secs\n99%% in 0.010 secs\n[200] 500 responses\n"
         with mock.patch.object(
             bench.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, hey, "")
         ) as run:
@@ -239,6 +235,7 @@ class LoadTests(unittest.TestCase):
                 bench.LoadGenerator._run_hey("127.0.0.1", 8080, "/", 2, 1), (500, 2, 1, 10)
             )
             self.assertIn("-disable-compression", run.call_args.args[0])
+            self.assertIn("Accept-Encoding: identity", run.call_args.args[0])
         for output in [hey + "[404] 5 responses", hey + "Error distribution:\nconnection reset"]:
             with self.subTest(output=output), mock.patch.object(
                 bench.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, output, "")
