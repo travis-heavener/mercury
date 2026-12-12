@@ -186,7 +186,7 @@ When fixing a bug or adding a feature:
 
 Run the suite as an unprivileged user. It requires Python 3.9+ and `psutil` (`python -m pip install psutil`); `wrk` and `hey` are optional. Defaults are five fresh-process trials per discovered server, ten seconds of measured load, fifty clients, and two hundred warmup requests per trial.
 
-The Python client defaults to `legacy`, which starts one thread per connection in the benchmark process. Set `MERCURY_BENCHMARK_PYTHON_PROCESSES` (workflow input `python_processes`) to `1` for one experimental child process or `auto` for up to four. Both experimental modes synchronize thread readiness before opening connections, then stagger their first connections. Compare modes with the same release and trial settings, and leave `create_pr` disabled for exploratory runs.
+The Python client defaults to `legacy`, which starts one thread per connection in the benchmark process. Set `MERCURY_BENCHMARK_PYTHON_PROCESSES` (workflow input `python_processes`) to `1` to run the same per-thread startup in one child, or `auto` to synchronize thread readiness and stagger connections across up to four child processes. To compare `legacy` and `1` on Windows, enable `windows_only`, set `servers=apache`, and use the same release and trial settings.
 
 ### Runtime setup and diagnostics
 

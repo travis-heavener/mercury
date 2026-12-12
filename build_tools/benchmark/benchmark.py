@@ -422,12 +422,13 @@ class LoadGenerator:
         # Distribute connections across processes and pool individual latency samples
         ctx = multiprocessing.get_context("spawn")
         count = min(concurrency, max(1, min(4, os.cpu_count() or 1)))
-        if mode == "1":
+        stagger = mode == "auto"
+        if not stagger:
             count = 1
-        start = ctx.Event()
-        ready = ctx.Queue()
+        start = ctx.Event() if stagger else None
+        ready = ctx.Queue() if stagger else None
         results = ctx.Queue()
-        deadline = ctx.Value("d", 0.0)
+        deadline = ctx.Value("d", 0.0) if stagger else None
         processes = []
         try:
             for index in range(count):
@@ -436,12 +437,12 @@ class LoadGenerator:
                                       args=(host, port, path, clients, duration, start, ready, deadline, results))
                 process.start()
                 processes.append(process)
-            # Wait for threads to start before opening any sockets
-            for _ in processes:
-                ready.get(timeout=30)
-            start_actual = time.perf_counter()
-            deadline.value = start_actual + duration
-            start.set()
+            if stagger:
+                # Wait for threads to start before opening any sockets
+                for _ in processes:
+                    ready.get(timeout=30)
+                deadline.value = time.perf_counter() + duration
+                start.set()
             parts = [results.get(timeout=duration + 30) for _ in processes]
             for process in processes:
                 process.join(timeout=10)
@@ -451,16 +452,19 @@ class LoadGenerator:
             if failures:
                 raise RuntimeError("; ".join(failures))
             samples = [sample for _, values, _ in parts for sample in values]
-            return cls._summarize_python_samples(samples, max(duration, max(part[2] for part in parts)))
+            elapsed = max(part[2] for part in parts)
+            return cls._summarize_python_samples(samples, max(duration, elapsed) if stagger else elapsed)
         except queue.Empty as exc:
             raise RuntimeError("Python load generator process timed out") from exc
         finally:
-            start.set()
+            if start is not None:
+                start.set()
             for process in processes:
                 if process.is_alive():
                     process.terminate()
                 process.join()
-            ready.close()
+            if ready is not None:
+                ready.close()
             results.close()
 
     @staticmethod
@@ -1548,7 +1552,7 @@ class BenchmarkSuite:
         tool_label = self.tool
         if self.tool == "python":
             mode = os.environ.get("MERCURY_BENCHMARK_PYTHON_PROCESSES", "legacy")
-            tool_label = {"1": "python (1 child)", "auto": "python (auto processes)"}.get(mode, "python")
+            tool_label = {"1": "python (1 child, legacy startup)", "auto": "python (auto processes)"}.get(mode, "python")
         print(f" Payload: {display_name} ({size_bytes} bytes) | Load Generator Tool: {tool_label}")
         print("================================================================================")
 

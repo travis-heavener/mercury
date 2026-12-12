@@ -17,13 +17,17 @@ on:
         required: false
         type: string
       python_processes:
-        description: "Python client mode (legacy runs in-process, 1 and auto spawn children)"
+        description: "Python client mode (1 uses legacy startup in a child, auto staggers connections)"
         type: choice
         default: legacy
         options:
           - legacy
           - '1'
           - auto
+      windows_only:
+        description: "Run only the Windows benchmarks and use the Python load client"
+        type: boolean
+        default: false
       trials:
         description: "Number of trials to average per server"
         required: false
@@ -218,7 +222,7 @@ jobs:
 
   benchmark-linux:
     needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    if: ${{ !cancelled() && !inputs.windows_only && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -290,7 +294,7 @@ jobs:
 
   benchmark-linux-arm64:
     needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    if: ${{ !cancelled() && !inputs.windows_only && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     env:
@@ -375,7 +379,7 @@ jobs:
 
   benchmark-linux-musl:
     needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    if: ${{ !cancelled() && !inputs.windows_only && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     strategy:
       fail-fast: false
       matrix:
@@ -500,6 +504,7 @@ jobs:
           # Preserve argument boundaries without long PowerShell command chains
           $benchmarkArgs = @(
               '--servers', $env:BENCH_SERVERS,
+              '--tool', '${{ inputs.windows_only && 'python' || 'auto' }}',
               '--trials', $env:BENCH_TRIALS,
               '--duration', $env:BENCH_DURATION,
               '--mercury-version', $version,
@@ -622,6 +627,7 @@ jobs:
           MUSL_STATUS: ${{ needs.benchmark-linux-musl.result }}
           WINDOWS_STATUS: ${{ needs.benchmark-windows.result }}
           WINDOWS_ARM_STATUS: ${{ needs.benchmark-windows-arm64.result }}
+          WINDOWS_ONLY: ${{ inputs.windows_only }}
         run: |
           python3 - <<'PYTHON'
           import os
@@ -637,6 +643,8 @@ jobs:
           ]
           lines = ['## Benchmark Results', '', f'Benchmark target: {os.environ["RESOLVED_TARGET"] or "unavailable"}', '']
           for label, target, artifact, filename, status_key in targets:
+              if os.environ['WINDOWS_ONLY'] == 'true' and not target.startswith('windows-'):
+                  continue
               result = Path('results') / artifact / filename
               unavailable = Path('targets') / f'benchmark-target-{target}' / 'unavailable.txt'
               if result.is_file():
@@ -656,6 +664,7 @@ jobs:
     # Ignore optional build skip while requiring both completed benchmark jobs
     if: >-
       ${{ !cancelled()
+          && !inputs.windows_only
           && inputs.create_pr == true
           && needs.resolve-target.result == 'success'
           && needs.benchmark-linux.result == 'success'
