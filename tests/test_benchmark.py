@@ -106,10 +106,14 @@ class LoadTests(unittest.TestCase):
         thread.start()
         try:
             port = server.server_port
-            rps, mean_ms, p50_ms, p99_ms = bench.LoadGenerator._run_python(
-                "127.0.0.1", port, "/", concurrency=4, duration=1
-            )
-            self.assertGreater(rps, 0)
+            for mode in ("legacy", "1", "auto"):
+                with self.subTest(mode=mode), mock.patch.dict(
+                    bench.os.environ, {"MERCURY_BENCHMARK_PYTHON_PROCESSES": mode}
+                ), mock.patch.object(bench.os, "cpu_count", return_value=2):
+                    rps, _, _, _ = bench.LoadGenerator._run_python(
+                        "127.0.0.1", port, "/", concurrency=4, duration=0.3
+                    )
+                    self.assertGreater(rps, 0)
         finally:
             server.shutdown()
             server.server_close()

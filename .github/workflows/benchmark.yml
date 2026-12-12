@@ -17,12 +17,13 @@ on:
         required: false
         type: string
       python_processes:
-        description: "Python load generator processes (only when Python is selected)"
+        description: "Python client mode (legacy runs in-process, 1 and auto spawn children)"
         type: choice
-        default: auto
+        default: legacy
         options:
-          - auto
+          - legacy
           - '1'
+          - auto
       trials:
         description: "Number of trials to average per server"
         required: false
