@@ -1,12 +1,13 @@
 """Exercise IP rate limiting, accepted connection queue ceiling, and slow-client deadlines."""
 
+from http.client import HTTPResponse
 import socket
 import ssl
 import time
 import unittest
 from unittest.mock import Mock
 
-from harness import ServerTestCase, tls_context
+from harness import ServerTestCase, build_request, tls_context
 
 # Server-side closes surface as different errors across Linux and Windows
 CLOSED_ERRORS = (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)
@@ -95,6 +96,31 @@ class ConnectionQueueTests(ServerTestCase):
     # Used to assert sock receives an HTTP response
     def assert_responds(self, sock, label):
         self.assertTrue(sock.recv(1024).startswith(b"HTTP/1.1 "), f"{label} should receive HTTP response")
+
+    def test_queued_request_resumes_when_idle_keep_alive_closes(self):
+        self.serve_queue(timeout=10)
+        idle_clients = [self.connect() for _ in range(2)]
+        for client in idle_clients:
+            client.sendall(build_request("/small.txt", headers={"Connection": "keep-alive"}))
+            with HTTPResponse(client) as response:
+                response.begin()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(response.getheader("Connection"), "keep-alive")
+                response.read()
+
+        # Verify idle keep-alive connections hold both workers until one closes
+        queued = self.connect(timeout=0.2)
+        queued.sendall(build_request("/small.txt"))
+        with self.assertRaises(TimeoutError):
+            queued.recv(1)
+        idle_clients[0].close()
+
+        # Require queued request to complete well before remaining idle deadline
+        queued.settimeout(3.0)
+        with HTTPResponse(queued) as response:
+            response.begin()
+            self.assertEqual(response.status, 200)
+            self.assertTrue(response.read())
 
     # Verify queued connections expire past keep-alive timeout while workers and new requests proceed
     def test_queued_connections_expire_on_timeout(self):

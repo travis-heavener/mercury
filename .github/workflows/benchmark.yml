@@ -37,7 +37,7 @@ on:
         default: "mercury,apache,nginx"
         type: string
       trace_windows_arm64:
-        description: "Correlate Mercury and hey request timing on Windows ARM64 (Build, mercury only)"
+        description: "Compare capped and uncapped Windows ARM64 runs with tracing (Build, mercury only)"
         type: boolean
         default: false
 
@@ -222,10 +222,8 @@ jobs:
       CGO_ENABLED: '0'
       GOTOOLCHAIN: local
       HEY_VERSION: v0.1.5
-      TRACE_WINDOWS_ARM64: ${{ inputs.trace_windows_arm64 }}
     steps:
-      - if: inputs.trace_windows_arm64
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.5'
@@ -234,17 +232,14 @@ jobs:
         shell: bash
         run: |
           source_dir=$(go mod download -json "github.com/rakyll/hey@$HEY_VERSION" | jq -er .Dir)
+          build_dir=$(mktemp -d)
+          cp -R "$source_dir/." "$build_dir/"
+          chmod u+w "$build_dir/requester" "$build_dir/requester/requester.go"
+          patch --fuzz=0 -d "$build_dir" -p1 < "$GITHUB_WORKSPACE/build_tools/benchmark/hey-ci.patch"
           for target in windows-amd64 windows-arm64 linux-amd64 linux-arm64; do
               output="$GITHUB_WORKSPACE/benchmark-tools/$target/hey"
               if [[ "$target" == windows-* ]]; then output+=.exe; fi
               mkdir -p "$(dirname "$output")"
-              build_dir="$source_dir"
-              if [[ "$TRACE_WINDOWS_ARM64" == true && "$target" == windows-arm64 ]]; then
-                  build_dir=$(mktemp -d)
-                  cp -R "$source_dir/." "$build_dir/"
-                  chmod u+w "$build_dir/requester" "$build_dir/requester/requester.go"
-                  patch --fuzz=0 -d "$build_dir" -p1 < "$GITHUB_WORKSPACE/build_tools/benchmark/hey-request-trace.patch"
-              fi
               # Keep Linux client independent of host libc for Alpine runs
               GOOS="${target%-*}" GOARCH="${target#*-}" go -C "$build_dir" build \
                   -mod=readonly -trimpath -buildvcs=false -o "$output" .
@@ -656,17 +651,46 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Emulated server verification failed' }
           $heyDir = Join-Path $PWD 'benchmark-tools/windows-arm64'
           $env:PATH = "$heyDir;$env:PATH"
-          New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
-          if ($env:TRACE_WINDOWS_ARM64 -eq 'true') {
+          $compare = $env:TRACE_WINDOWS_ARM64 -eq 'true'
+          $modes = @('capped')
+          $comparisonDir = 'windows-arm64-connection-comparison'
+          $results = @()
+          if ($compare) {
               $env:MERCURY_BENCHMARK_REQUEST_TRACE = '1'
+              $modes += 'uncapped'
+              New-Item -ItemType Directory -Path $comparisonDir -Force | Out-Null
           }
-          & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-before.log
-          python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
-            --duration $env:BENCH_DURATION --mercury-version $version `
-            --output-format markdown,json --output windows-arm64-results.md
-          if ($LASTEXITCODE -ne 0) { throw 'Windows ARM64 benchmark failed' }
-          python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report windows-arm64-results.md
-          if ($LASTEXITCODE -ne 0) { throw 'Benchmark report labeling failed' }
+
+          # Complete both variants on one runner even if either benchmark fails
+          $PSNativeCommandUseErrorActionPreference = $false
+          foreach ($mode in $modes) {
+              $env:MERCURY_BENCHMARK_UNCAPPED = if ($mode -eq 'uncapped') { '1' } else { '0' }
+              $report = if ($mode -eq 'uncapped') { Join-Path $comparisonDir 'uncapped.md' } else { 'windows-arm64-results.md' }
+              New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
+              & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-before.log
+              Write-Host "Running Windows ARM64 benchmark ($mode connections)"
+              python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
+                --duration $env:BENCH_DURATION --mercury-version $version `
+                --output-format markdown,json --output $report 2>&1 | Tee-Object -FilePath logs/benchmark/benchmark-console.log
+              $exitCode = $LASTEXITCODE
+              if ($exitCode -eq 0) {
+                  python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report $report
+                  $exitCode = $LASTEXITCODE
+              }
+              $results += [PSCustomObject]@{ Mode = $mode; ExitCode = $exitCode }
+              if ($compare) {
+                  Move-Item -LiteralPath logs/benchmark -Destination (Join-Path $comparisonDir $mode)
+              }
+          }
+
+          if ($compare) {
+              @('### Windows ARM64 connection comparison', '', '| Connection budget | Result |', '|---|---|') | Add-Content $env:GITHUB_STEP_SUMMARY
+              foreach ($result in $results) {
+                  $status = if ($result.ExitCode -eq 0) { 'Passed' } else { "Failed (exit $($result.ExitCode))" }
+                  "| $($result.Mode) | $status |" | Add-Content $env:GITHUB_STEP_SUMMARY
+              }
+          }
+          if ($results | Where-Object ExitCode -ne 0) { throw 'Windows ARM64 benchmark failed. See the uploaded diagnostics.' }
       - name: Upload Benchmark Results and Diagnostics
         if: always()
         uses: actions/upload-artifact@v7
@@ -675,6 +699,7 @@ jobs:
           path: |
             windows-arm64-results.md
             windows-arm64-results.json
+            windows-arm64-connection-comparison/
             bin/unavailable.txt
             logs/benchmark/
           if-no-files-found: warn

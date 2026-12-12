@@ -59,3 +59,8 @@
 +			fmt.Sprint(diagnostic.writeErr), err.Error())
 +		diagnostic.mu.Unlock()
 +	}
+@@ -248,0 +299,4 @@
++	// Match connection budget to worker concurrency for benchmark runs.
++	if os.Getenv("MERCURY_BENCHMARK_UNCAPPED") != "1" {
++		tr.MaxConnsPerHost = b.C
++	}
