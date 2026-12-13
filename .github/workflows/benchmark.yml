@@ -218,7 +218,10 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: '1.27.5'
-          cache: false
+          # Refresh Go cache when hey version, build recipe, or patch changes
+          cache-dependency-path: |
+            .github/workflows/benchmark.yml
+            build_tools/benchmark/hey-ci.patch
       - name: Build Native Load Generators
         shell: bash
         run: |
