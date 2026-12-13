@@ -58,33 +58,33 @@ The following measurements compare Mercury, Apache, and Nginx under the benchmar
 
 #### Linux (Ubuntu 24.04.5 LTS x86_64, glibc)
 
-| Metric | Mercury (v0.42.2) | Apache (2.4.58) | Nginx (1.24.0) | Comparison (vs. Apache) |
+| Metric | Mercury (v0.42.3) | Apache (2.4.58) | Nginx (1.24.0) | Comparison (vs. Apache) |
 |---|---|---|---|:---:|
-| **Avg. Idle Memory** | **3.1 MB** | 3.0 MB | 4.6 MB | Mercury is 2% heavier |
-| **Avg. Load Memory** | **5.0 MB** | 5.2 MB | 4.8 MB | **Mercury is 4% lighter** |
-| **Avg. Peak Memory** | **5.0 MB** | 6.6 MB | 4.8 MB | **Mercury is 24% lighter** |
-| **Req / Second (1 KB)** | **118,205 rps** | 52,429 rps | 153,053 rps | **Mercury is 125% faster** |
-| **Avg. Latency (mean)** | **0.4 ms** | 0.9 ms | 0.4 ms | **Mercury is 58% lower** |
-| **Avg. Latency (p50)** | **0.2 ms** | 0.9 ms | 0.2 ms | **Mercury is 74% lower** |
-| **Avg. Latency (p99)** | **2.3 ms** | 2.0 ms | 2.6 ms | Mercury is 10% higher |
+| **Avg. Idle Memory** | **3.1 MB** | 3.0 MB | 4.7 MB | Mercury is 3% heavier |
+| **Avg. Load Memory** | **5.3 MB** | 5.3 MB | 4.9 MB | **Mercury is 0% lighter** |
+| **Avg. Peak Memory** | **5.4 MB** | 6.7 MB | 4.9 MB | **Mercury is 20% lighter** |
+| **Req / Second (1 KB)** | **84,289 rps** | 56,685 rps | 112,930 rps | **Mercury is 49% faster** |
+| **Avg. Latency (mean)** | **0.6 ms** | 0.9 ms | 0.5 ms | **Mercury is 33% lower** |
+| **Avg. Latency (p50)** | **0.4 ms** | 0.8 ms | 0.3 ms | **Mercury is 50% lower** |
+| **Avg. Latency (p99)** | **2.6 ms** | 2.0 ms | 2.9 ms | Mercury is 29% higher |
 
 Comparison uses Apache as baseline when present, otherwise Nginx.
 
 #### Windows (x64)
 
-| Metric | Mercury (v0.42.2) | Apache (2.4.55) | Nginx (1.31.10) | Comparison (vs. Apache) |
+| Metric | Mercury (v0.42.3) | Apache (2.4.55) | Nginx (1.31.10) | Comparison (vs. Apache) |
 |---|---|---|---|:---:|
-| **Avg. Idle Memory** | **7.0 MB** | 19.8 MB | 25.8 MB | **Mercury is 64% lighter** |
-| **Avg. Load Memory** | **9.3 MB** | 22.8 MB | 26.0 MB | **Mercury is 59% lighter** |
-| **Avg. Peak Memory** | **9.3 MB** | 23.8 MB | 26.0 MB | **Mercury is 61% lighter** |
-| **Req / Second (1 KB)** | **11,396 rps** | 4,875 rps | 11,378 rps | **Mercury is 134% faster** |
-| **Avg. Latency (mean)** | **4.4 ms** | 8.5 ms | 4.4 ms | **Mercury is 49% lower** |
-| **Avg. Latency (p50)** | **3.7 ms** | 5.3 ms | 3.7 ms | **Mercury is 31% lower** |
-| **Avg. Latency (p99)** | **14.8 ms** | 37.7 ms | 15.1 ms | **Mercury is 61% lower** |
+| **Avg. Idle Memory** | **7.1 MB** | 21.9 MB | 25.8 MB | **Mercury is 68% lighter** |
+| **Avg. Load Memory** | **10.0 MB** | 25.9 MB | 26.0 MB | **Mercury is 62% lighter** |
+| **Avg. Peak Memory** | **10.4 MB** | 26.0 MB | 26.0 MB | **Mercury is 60% lighter** |
+| **Req / Second (1 KB)** | **63,425 rps** | 9,648 rps | 95,056 rps | **Mercury is 557% faster** |
+| **Avg. Latency (mean)** | **0.8 ms** | 5.2 ms | 0.5 ms | **Mercury is 84% lower** |
+| **Avg. Latency (p50)** | **0.7 ms** | 5.0 ms | 0.5 ms | **Mercury is 86% lower** |
+| **Avg. Latency (p99)** | **2.3 ms** | 12.6 ms | 1.1 ms | **Mercury is 82% lower** |
 
 Comparison uses Apache as baseline when present, otherwise Nginx.
 
-*Baseline averages across 5 trials over loopback using tests/conf_files/benchmark; tool=python, concurrency=50, duration=10s, payload=1024 bytes, threaded worker limit=60. Memory sums resident memory across parent and child processes (proportional PSS on Linux to avoid double-counting shared pages); CI results are host-dependent.*
+*Baseline averages across 5 trials over loopback using tests/conf_files/benchmark; tool=hey, concurrency=50, duration=10s, payload=1024 bytes, Mercury and Linux Apache worker limit=60. Windows Apache worker limit=150. Memory sums resident memory across parent and child processes (proportional PSS on Linux to avoid double-counting shared pages); CI results are host-dependent.*
 
 ---
 
