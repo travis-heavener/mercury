@@ -28,16 +28,19 @@ namespace http {
         threadPool(), useTLS(useTLS) {};
 
     Server::~Server() {
-        if (pSSL_CTX != nullptr) {
-            SSL_CTX_free(pSSL_CTX);
-            pSSL_CTX = nullptr;
-        }
+        kill();
     }
 
     // Stop accepting clients, drain workers, then release shared TLS state
     void Server::kill() {
         // Make repeated shutdown requests harmless
         if (isExiting.exchange(true)) return;
+
+        // Wake idle poller before shutting down tracked sockets
+        {
+            std::lock_guard lock(idleMutex);
+            if (idleWakeSocket != SOCKET_UNSET) wakeIdlePoller();
+        }
 
         // Notify and wake pending FastCGI resolver waiters immediately
         fastcgi::notifyResolverShutdown();
@@ -64,7 +67,9 @@ namespace http {
                 #endif
             }
         }
-        // Workers may still use the TLS context until their requests finish
+        // Drain parked connections before stopping workers and freeing TLS context
+        if (idleThread.joinable()) idleThread.join();
+        if (idleWakeSocket != SOCKET_UNSET) close(idleWakeSocket);
         threadPool.stop();
         if (useTLS && pSSL_CTX != nullptr) {
             SSL_CTX_free(pSSL_CTX);
@@ -435,34 +440,194 @@ namespace http {
 
             this->extractClientIP(clientAddr, clientIPStr); // Read client IP
 
-            // Queue the handler with its own IP string and shared server lifetime
-            auto self = shared_from_this(); // Must inherit from enable_shared_from_this
-            const auto timeout = std::chrono::seconds(conf::KEEP_ALIVE_TIMEOUT);
+            // Queue first request with existing accept deadline
+            std::shared_ptr<Connection> pConnection;
             try {
-                if (threadPool.enqueue(
-                    [self, client, ip = std::string(clientIPStr), pTrace]() {
-                        self->handleReqs(client, ip, pTrace);
-                    },
-                    [self, client, pTrace]() {
-                        if (pTrace) pTrace->closed();
-                        self->untrackClient(client);
-                        self->closeSocket(client);
-                    },
-                    timeout)) continue;
+                pConnection = std::make_shared<Connection>(Connection{
+                    .client = client,
+                    .ip = clientIPStr,
+                    .pTrace = pTrace,
+                    .requestsLeft = conf::MAX_KEEP_ALIVE_REQUESTS
+                });
             } catch (const std::exception& e) {
-                ERROR_LOG << "Failed to queue client: " << e.what() << std::endl;
+                ERROR_LOG << "Failed to allocate client state: " << e.what() << std::endl;
+                if (pTrace) pTrace->closed();
+                closeClientSocket(client, nullptr);
+                continue;
             }
-            // Queueing failed; ownership never reached a worker, so clean up here
-            if (pTrace) pTrace->closed();
-            untrackClient(client);
-            closeSocket(client);
+            queueConnection(pConnection);
         }
     }
 
+    // Used to dispatch accepted or ready connections and close rejected sockets
+    void Server::queueConnection(const std::shared_ptr<Connection>& pConnection) {
+        const auto timeout = std::chrono::seconds(conf::KEEP_ALIVE_TIMEOUT);
+        const auto remaining = pConnection->deadline == Clock::time_point{}
+            ? timeout
+            : std::chrono::ceil<std::chrono::milliseconds>(pConnection->deadline - Clock::now());
+        if (!isExiting && remaining.count() > 0) {
+            try {
+                auto pSelf = shared_from_this();
+                if (pConnection->pTrace && pConnection->deadline != Clock::time_point{})
+                    pConnection->pTrace->queued();
+                if (threadPool.enqueue(
+                        [pSelf, pConnection] { pSelf->handleReqs(pConnection); },
+                        [pSelf, pConnection] { pSelf->closeConnection(*pConnection); },
+                        remaining))
+                    return;
+            } catch (const std::exception& e) {
+                ERROR_LOG << "Failed to queue client: " << e.what() << std::endl;
+            }
+        }
+        closeConnection(*pConnection);
+    }
+
+    // Used to release TLS state and close tracked socket
+    void Server::closeConnection(Connection& connection) {
+        if (connection.pTrace) connection.pTrace->closed();
+        closeClientSocket(connection.client, connection.pSSL.release());
+    }
+
+    // Bind loopback datagram socket to wake poll on Winsock and POSIX
+    bool Server::startIdlePoller() {
+        const int wakeSocket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+        if (wakeSocket == SOCKET_UNSET) return false;
+
+        struct sockaddr_in addr{};
+        addr.sin_family      = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        socklen_t len = sizeof(addr);
+        auto* pAddr = reinterpret_cast<struct sockaddr*>(&addr);
+        if (bind(wakeSocket, pAddr, len) != 0 || getsockname(wakeSocket, pAddr, &len) != 0 ||
+            connect(wakeSocket, pAddr, len) != 0 || !setSocketBlocking(wakeSocket, false)) {
+            close(wakeSocket);
+            return false;
+        }
+
+        idleWakeSocket = wakeSocket;
+        try {
+            idleThread = std::thread([this] { pollIdleConnections(); });
+        } catch (...) {
+            close(idleWakeSocket);
+            idleWakeSocket = SOCKET_UNSET;
+            throw;
+        }
+        return true;
+    }
+
+    // Used to interrupt poll when idle connections arrive or shutdown begins
+    void Server::wakeIdlePoller() {
+        const char signal = 0;
+        send(idleWakeSocket, &signal, 1, 0);
+    }
+
+    // Transfer socket to idle poller and enforce parked connection limit
+    bool Server::parkConnection(const std::shared_ptr<Connection>& pConnection) {
+        std::unique_lock lock(idleMutex);
+        if (isExiting || idlePollerFailed) return false;
+        if (parkedCount.load(std::memory_order_relaxed) >= conf::MAX_REQUEST_BACKLOG) {
+            lock.unlock();
+            closeConnection(*pConnection);
+            return true;
+        }
+
+        if (idleWakeSocket == SOCKET_UNSET && !startIdlePoller()) return false;
+
+        // Push new connection
+        const bool wake = incomingIdle.empty();
+        incomingIdle.push_back(pConnection);
+        parkedCount.fetch_add(1, std::memory_order_relaxed);
+
+        if (pConnection->pTrace) pConnection->pTrace->idle();
+        if (wake) wakeIdlePoller();
+        return true;
+    }
+
+    // Poll parked connections together and hand ready sockets back to workers
+    void Server::pollIdleConnections() {
+        std::vector<std::shared_ptr<Connection>> parked;
+        std::vector<struct pollfd> pollFDs;
+        while (!isExiting) {
+            auto deadline = Clock::now() + std::chrono::milliseconds(250);
+            try {
+                // Atomically push new incoming idle connections
+                {
+                    std::lock_guard lock(idleMutex);
+                    parked.insert(parked.end(), incomingIdle.begin(), incomingIdle.end());
+                    incomingIdle.clear();
+                }
+
+                pollFDs.clear();
+                pollFDs.reserve(parked.size() + 1);
+                pollFDs.push_back({static_cast<decltype(pollfd::fd)>(idleWakeSocket), POLLIN, 0});
+                for (const auto& pConnection : parked) {
+                    pollFDs.push_back({static_cast<decltype(pollfd::fd)>(pConnection->client), POLLIN, 0});
+                    deadline = std::min(deadline, pConnection->deadline);
+                }
+            } catch (const std::exception& e) {
+                ERROR_LOG << "Idle connection poller setup failed: " << e.what() << std::endl;
+                break;
+            }
+
+            // Round remaining wait up to milliseconds and poll immediately if deadline passed
+            const auto remaining = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()).count();
+            const int ready = poll(
+                pollFDs.data(),
+                static_cast<unsigned int>(pollFDs.size()),
+                remaining > 0 ? static_cast<int>(remaining) : 0
+            );
+            if (isExiting) break;
+
+            #ifndef _WIN32
+                if (ready < 0 && errno == EINTR) continue;
+            #endif
+            if (ready < 0 || (pollFDs.front().revents & (POLLERR | POLLHUP | POLLNVAL))) {
+                ERROR_LOG << "Idle connection poller failed" << std::endl;
+                break;
+            }
+            if (pollFDs.front().revents & POLLIN) {
+                char signals[32];
+                while (recv(idleWakeSocket, signals, sizeof(signals), 0) > 0) {}
+            }
+
+            // Expire or dispatch ready sockets and compact remaining poll entries
+            const auto now = Clock::now();
+            size_t kept = 0;
+            for (size_t i = 0; i < parked.size(); ++i) {
+                const auto events = pollFDs[i + 1].revents;
+                if (now >= parked[i]->deadline || (events && !(events & POLLIN))) {
+                    parkedCount.fetch_sub(1, std::memory_order_relaxed);
+                    closeConnection(*parked[i]);
+                } else if (events & POLLIN) {
+                    parkedCount.fetch_sub(1, std::memory_order_relaxed);
+                    queueConnection(parked[i]);
+                } else {
+                    if (kept != i) parked[kept] = std::move(parked[i]);
+                    ++kept;
+                }
+            }
+            parked.resize(kept);
+        }
+
+        // Close parked sockets and refuse further handoffs
+        for (const auto& pConnection : parked)
+            closeConnection(*pConnection);
+
+        std::lock_guard lock(idleMutex);
+        idlePollerFailed = true;
+
+        // Close incoming idle connections
+        for (const auto& pConnection : incomingIdle)
+            closeConnection(*pConnection);
+        incomingIdle.clear();
+        parkedCount.store(0, std::memory_order_relaxed);
+    }
+
     // Handle all requests on one connection, retaining any pipelined bytes
-    void Server::handleReqs(const int client, const std::string clientIPStr,
-                            const std::shared_ptr<BenchmarkTrace>& pTrace) {
-        SSL* pSSL = nullptr;
+    void Server::handleReqs(const std::shared_ptr<Connection>& pConnection) {
+        const int client = pConnection->client;
+        const auto& clientIPStr = pConnection->ip;
+        const auto& pTrace = pConnection->pTrace;
         try {
             if (pTrace) pTrace->workerStarted();
             // Skip clients that were queued before shutdown began
@@ -472,13 +637,14 @@ namespace http {
             setSocketTimeout(client, conf::KEEP_ALIVE_TIMEOUT);
 
             // Complete the TLS handshake w/ timeout before reading HTTP data
-            if (useTLS) {
-                pSSL = SSL_new(pSSL_CTX);
-                if (pSSL == nullptr) throw http::Exception();
-                SSL_set_fd(pSSL, client);
-                if (!this->acceptTLS(pSSL, client, conf::KEEP_ALIVE_TIMEOUT * 1000))
+            if (useTLS && !pConnection->pSSL) {
+                pConnection->pSSL.reset(SSL_new(pSSL_CTX));
+                if (!pConnection->pSSL) throw http::Exception();
+                SSL_set_fd(pConnection->pSSL.get(), client);
+                if (!this->acceptTLS(pConnection->pSSL.get(), client, conf::KEEP_ALIVE_TIMEOUT * 1000))
                     throw http::Exception();
             }
+            SSL* pSSL = pConnection->pSSL.get();
 
             // Keep unread data across requests; one read may contain several requests
             std::vector<char> readBuffer(conf::REQUEST_BUFFER_SIZE);
@@ -486,7 +652,7 @@ namespace http {
             std::chrono::steady_clock::time_point requestStartTime;
             const bool trackLatency = (conf::IS_METRICS_ENABLED && conf::IS_METRICS_TRACK_LATENCY_ENABLED) ||
                 (!conf::DISABLE_LOGS && conf::ACCESS_LOG_FORMAT == LOG_FORMAT_JSON);
-            unsigned int requestsLeft = conf::MAX_KEEP_ALIVE_REQUESTS;
+            auto& requestsLeft = pConnection->requestsLeft;
             headers_map_t reqHeaders;
 
             // Pass socket writes to Response, which retries partial writes
@@ -618,8 +784,10 @@ namespace http {
                 constexpr size_t maxHeaderBytes = 64 * 1024;
 
                 // Overall deadline for receiving complete request headers
-                const auto headerDeadline = std::chrono::steady_clock::now() +
-                    std::chrono::seconds(conf::KEEP_ALIVE_TIMEOUT);
+                const auto headerDeadline = pConnection->deadline == Clock::time_point{}
+                    ? Clock::now() + std::chrono::seconds(conf::KEEP_ALIVE_TIMEOUT)
+                    : pConnection->deadline;
+                pConnection->deadline = {};
 
                 // Read the complete header block, checking limits after every append
                 while (true) {
@@ -903,6 +1071,14 @@ namespace http {
 
                 // Do not process queued requests after a failed write or forced closure
                 if (!keepAlive || status < 0 || response->shouldCloseConnection()) break;
+
+                // Keep buffered requests on worker and park connections waiting for more bytes
+                if (pending.empty() && (!pSSL || !SSL_has_pending(pSSL))) {
+                    pConnection->deadline = Clock::now() + std::chrono::seconds(conf::KEEP_ALIVE_TIMEOUT);
+                    struct pollfd pfd{static_cast<decltype(pollfd::fd)>(client), 0, 0};
+                    // Wait 1 ms for active keep-alive clients before parking socket
+                    if (waitForClientData(pfd, 1) == 0 && parkConnection(pConnection)) return;
+                }
             }
         } catch (http::Exception&) {
             // Invalid/incomplete request, socket timeout, or shutdown: close this client
@@ -912,9 +1088,7 @@ namespace http {
             ERROR_LOG << "Unknown request failure" << std::endl;
         }
 
-        // Release TLS state and the tracked socket on every exit path
-        if (pTrace) pTrace->closed();
-        closeClientSocket(client, pSSL);
+        closeConnection(*pConnection);
     }
 
     std::unique_ptr<Response> Server::genResponse(Request& request) {

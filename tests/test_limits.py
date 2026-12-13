@@ -97,29 +97,48 @@ class ConnectionQueueTests(ServerTestCase):
     def assert_responds(self, sock, label):
         self.assertTrue(sock.recv(1024).startswith(b"HTTP/1.1 "), f"{label} should receive HTTP response")
 
-    def test_queued_request_resumes_when_idle_keep_alive_closes(self):
-        self.serve_queue(timeout=10)
-        idle_clients = [self.connect() for _ in range(2)]
-        for client in idle_clients:
-            client.sendall(build_request("/small.txt", headers={"Connection": "keep-alive"}))
-            with HTTPResponse(client) as response:
+    def test_idle_http_keep_alive_connections_yield_workers(self):
+        self.check_idle_keep_alive_connections(tls=False)
+
+    def test_idle_tls_keep_alive_connections_yield_workers(self):
+        self.check_idle_keep_alive_connections(tls=True)
+
+    # Verify fresh requests proceed while existing keep-alive clients remain connected
+    def check_idle_keep_alive_connections(self, tls):
+        self.serve_queue(timeout=10, tls=tls)
+        clients = [self.open_client(tls) for _ in range(2)]
+        request = build_request("/small.txt", headers={"Connection": "keep-alive"})
+        for client in clients:
+            client.sendall(request)
+            self.assert_keep_alive_response(client)
+
+        # Serve another connection before either idle client closes
+        with self.open_client(tls) as fresh:
+            fresh.settimeout(2)
+            fresh.sendall(build_request("/small.txt"))
+            with HTTPResponse(fresh) as response:
                 response.begin()
                 self.assertEqual(response.status, 200)
-                self.assertEqual(response.getheader("Connection"), "keep-alive")
-                response.read()
+                self.assertTrue(response.read())
 
-        # Verify idle keep-alive connections hold both workers until one closes
-        queued = self.connect(timeout=0.2)
-        queued.sendall(build_request("/small.txt"))
-        with self.assertRaises(TimeoutError):
-            queued.recv(1)
-        idle_clients[0].close()
+        # Resume both idle clients on their existing connections
+        for client in clients:
+            client.sendall(request)
+            self.assert_keep_alive_response(client)
 
-        # Require queued request to complete well before remaining idle deadline
-        queued.settimeout(3.0)
-        with HTTPResponse(queued) as response:
+    def test_parked_keep_alive_connection_expires(self):
+        self.serve_queue(timeout=1)
+        client = self.connect()
+        client.sendall(build_request("/small.txt", headers={"Connection": "keep-alive"}))
+        self.assert_keep_alive_response(client)
+        self.assert_closed(client, "Idle connection", timeout=3)
+
+    # Verify complete response leaves client connected
+    def assert_keep_alive_response(self, client):
+        with HTTPResponse(client) as response:
             response.begin()
             self.assertEqual(response.status, 200)
+            self.assertEqual(response.getheader("Connection"), "keep-alive")
             self.assertTrue(response.read())
 
     # Verify queued connections expire past keep-alive timeout while workers and new requests proceed

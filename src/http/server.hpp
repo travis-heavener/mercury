@@ -15,8 +15,12 @@
 #endif
 
 #include <atomic>
+#include <chrono>
 #include <memory>
+#include <mutex>
 #include <shared_mutex>
+#include <thread>
+#include <vector>
 
 #include "message/request.hpp"
 #include "message/response.hpp"
@@ -58,7 +62,6 @@ namespace http {
 
             int init();
             void acceptLoop();
-            void handleReqs(const int, const std::string, const std::shared_ptr<BenchmarkTrace>& = {});
             void kill();
             std::unique_ptr<Response> genResponse(Request&);
             void getUsageInfo(size_t& usedThreads, size_t& totalThreads, size_t& pendingConnections);
@@ -95,6 +98,33 @@ namespace http {
 
             // Used to gracefully close acceptLoop threads
             std::atomic<bool> isExiting{false};
+
+        private:
+            using Clock = std::chrono::steady_clock;
+
+            struct Connection {
+                int client;
+                std::string ip;
+                std::shared_ptr<BenchmarkTrace> pTrace;
+                std::unique_ptr<SSL, decltype(&SSL_free)> pSSL{nullptr, SSL_free};
+                unsigned int requestsLeft;  // Requests remaining on connection
+                Clock::time_point deadline{};  // Steady-clock deadline carried across idle handoff
+            };
+
+            void handleReqs(const std::shared_ptr<Connection>&);
+            void queueConnection(const std::shared_ptr<Connection>&);
+            void closeConnection(Connection&);
+            bool parkConnection(const std::shared_ptr<Connection>&);
+            bool startIdlePoller();
+            void pollIdleConnections();
+            void wakeIdlePoller();
+
+            std::mutex idleMutex;
+            std::vector<std::shared_ptr<Connection>> incomingIdle;
+            std::atomic<size_t> parkedCount{0};
+            std::thread idleThread;
+            int idleWakeSocket = SOCKET_UNSET;
+            bool idlePollerFailed = false;
     };
 
     // For logs

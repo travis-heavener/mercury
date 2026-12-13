@@ -40,6 +40,18 @@ namespace http {
                 advance("read_headers", worker);
             }
 
+            // Record start of idle polling
+            void idle() {
+                std::lock_guard lock(mutex);
+                advance("idle", timestamp());
+            }
+
+            // Record handoff from idle polling to worker queue
+            void queued() {
+                std::lock_guard lock(mutex);
+                advance("queued", timestamp());
+            }
+
             void readHeaders() {
                 std::lock_guard lock(mutex);
                 advance("read_headers", timestamp());

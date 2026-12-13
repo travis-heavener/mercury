@@ -127,11 +127,13 @@ flowchart TD
    - A dedicated loop reads data into a connection buffer up to `MAX_KEEP_ALIVE_REQUESTS`.
    - Incoming bytes are checked for the complete header block (`\r\n\r\n` or single `\r\n` for HTTP/0.9).
    - Once framed, the request is dispatched to `genResponse()`.
+   - Established keep-alive connections waiting for more bytes are parked in a per-listener readiness loop, freeing workers for other requests. Buffered requests continue on the current worker.
+   - Parked connections retain their TLS session, remaining request count, and idle deadline. The park limit uses `MaxRequestBacklog` separately from the worker queue.
 6. **Graceful Shutdown (`kill`)**:
    - `isExiting` atomic flag is set.
    - Listener sockets are shutdown and closed.
    - All active client sockets in `clientSocks` are shutdown with `SD_BOTH` / `SHUT_RDWR` to wake blocked reader threads without prematurely closing descriptors while workers are still active.
-   - The thread pool drains remaining workers, and `SSL_CTX` is freed.
+   - The idle readiness loop closes parked connections. The thread pool then drains remaining workers, and `SSL_CTX` is freed.
 
 ---
 
