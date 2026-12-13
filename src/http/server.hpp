@@ -45,8 +45,6 @@ typedef unsigned short port_t;
 
 namespace http {
 
-    class BenchmarkTrace;
-
     class Server : public std::enable_shared_from_this<Server> {
         public:
             Server(const port_t port, const bool useTLS);
@@ -105,7 +103,6 @@ namespace http {
             struct Connection {
                 int client;
                 std::string ip;
-                std::shared_ptr<BenchmarkTrace> pTrace;
                 std::unique_ptr<SSL, decltype(&SSL_free)> pSSL{nullptr, SSL_free};
                 unsigned int requestsLeft;  // Requests remaining on connection
                 Clock::time_point deadline{};  // Steady-clock deadline carried across idle handoff

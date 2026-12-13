@@ -243,15 +243,6 @@ class LoadTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     bench.LoadGenerator._run_hey("127.0.0.1", 8080, "/", 2, 1)
 
-        # Keep per-request diagnostics alongside rejected trial output
-        with mock.patch.object(
-            bench.subprocess, "run", return_value=subprocess.CompletedProcess(
-                [], 0, hey + "Error distribution:\nrequest timed out\n", "benchmark_client request_id=7"
-            )
-        ):
-            with self.assertRaisesRegex(RuntimeError, "benchmark_client request_id=7"):
-                bench.LoadGenerator._run_hey("127.0.0.1", 8080, "/", 2, 1)
-
         # Preserve failing external command diagnostics
         with mock.patch.object(
             bench.subprocess,

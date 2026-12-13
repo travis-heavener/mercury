@@ -196,9 +196,7 @@ The runner generates absolute-path configs in `logs/benchmark/` from templates i
 
 Before each trial, the runner checks config syntax, starts a fresh server with stdin held open, and retains stdout/stderr in `logs/benchmark/<server>_startup.log`. A startup error reports the command, exit code, and log tails. Port conflicts fail before launching another process. The server and active memory sampler are stopped on failure; successful reports are written only after the requested trials complete. Missing optional Apache/Nginx binaries are listed as skipped; missing requested Mercury or an entirely empty run fails.
 
-CI builds `hey` with a per-host connection cap equal to request concurrency. To compare the capped and uncapped behavior, dispatch **Performance Benchmark** with **Build**, `servers=mercury`, `trace_windows_arm64=true`, `create_pr=false`, five trials, and a 30-second duration. The Windows ARM64 job runs capped first and uncapped second on the same runner, using the same binary and load settings. Both variants are attempted if a trial fails. The job summary shows both outcomes, and the Windows ARM64 artifact contains separate `capped` and `uncapped` logs.
-
-Match `benchmark_client` lines in a variant's `benchmark-console.log` to `last_parsed_request_id` in its `mercury_startup.log`. If Mercury has yet to parse the request, match the client's local port and timestamp to `peer_port` and `at_us`. Timestamps use Unix microseconds. Mercury records slow stages and connection closures. Treat traced runs as diagnostics because request tagging and sampling can affect throughput.
+CI builds `hey` with a per-host connection cap equal to request concurrency. If the Windows ARM64 benchmark fails, the results artifact includes a socket snapshot for diagnosing bind errors.
 
 ### Workloads and measurement
 

@@ -374,7 +374,7 @@ class LoadGenerator:
             or any(code != "200" and int(count) > 0 for code, count in statuses)
             or "Error distribution:" in out
         ):
-            raise RuntimeError(f"hey reported failed requests or missing status counts:\n{out}{res.stderr}")
+            raise RuntimeError(f"hey reported failed requests or missing status counts:\n{out}")
 
         # Initialize metric accumulators
         rps = mean_ms = p50_ms = p99_ms = 0.0
@@ -1561,20 +1561,6 @@ class BenchmarkSuite:
                         f"Idle: {idle_rss:.1f} MB | Load: {load_rss:.1f} MB | Peak: {peak_rss:.1f} MB | "
                         f"p99: {p99_ms:.2f} ms"
                     )
-                except (OSError, RuntimeError, subprocess.SubprocessError):
-                    # Capture socket state before stopping benchmark server
-                    if sys.platform == "win32" and os.environ.get("MERCURY_BENCHMARK_SOCKET_DIAGNOSTICS") == "1":
-                        script = os.path.join(self.repo_root, "tests", "windows_socket_diagnostics.ps1")
-                        log = os.path.join(self.repo_root, "logs", "benchmark", f"{server}-windows-sockets-failure.log")
-                        try:
-                            with open(log, "wb") as output:
-                                subprocess.run(
-                                    ["pwsh", "-NoProfile", "-File", script],
-                                    stdout=output, stderr=subprocess.STDOUT, timeout=30, check=True,
-                                )
-                        except (OSError, subprocess.SubprocessError) as exc:
-                            print(f"Windows socket diagnostics failed: {exc}", file=sys.stderr)
-                    raise
                 finally:
                     supervisor.stop()
 

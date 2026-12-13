@@ -36,10 +36,6 @@ on:
         required: false
         default: "mercury,apache,nginx"
         type: string
-      trace_windows_arm64:
-        description: "Compare capped and uncapped Windows ARM64 runs with tracing (Build, mercury only)"
-        type: boolean
-        default: false
 
 permissions:
   actions: read
@@ -62,7 +58,6 @@ jobs:
           DURATION: ${{ inputs.duration }}
           SERVERS: ${{ inputs.servers }}
           CREATE_PR: ${{ inputs.create_pr }}
-          TRACE_WINDOWS_ARM64: ${{ inputs.trace_windows_arm64 }}
           REF_TYPE: ${{ github.ref_type }}
         run: |
           python3 - <<'PYTHON'
@@ -86,10 +81,6 @@ jobs:
           ]
           if not servers or len(set(servers)) != len(servers) or set(servers) - {"mercury", "apache", "nginx"}:
               raise SystemExit("SERVERS must select mercury,apache,nginx without duplicates")
-          if os.environ["TRACE_WINDOWS_ARM64"] == "true" and (
-              os.environ["RELEASE_TAG"] != "Build" or servers != ["mercury"] or os.environ["CREATE_PR"] == "true"
-          ):
-              raise SystemExit("Windows ARM64 tracing requires Build, servers=mercury, and create_pr=false")
           PYTHON
 
           # Pin single release target for all platform jobs
@@ -637,10 +628,8 @@ jobs:
               'available=true' >> $env:GITHUB_OUTPUT
           }
       - name: Run Windows ARM64 Benchmark
+        id: benchmark
         if: steps.availability.outputs.available == 'true'
-        env:
-          MERCURY_BENCHMARK_SOCKET_DIAGNOSTICS: '1'
-          TRACE_WINDOWS_ARM64: ${{ inputs.trace_windows_arm64 }}
         run: |
           Copy-Item conf/default/mimes.conf conf/mimes.conf
           $version = $env:RELEASE_TAG
@@ -651,46 +640,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Emulated server verification failed' }
           $heyDir = Join-Path $PWD 'benchmark-tools/windows-arm64'
           $env:PATH = "$heyDir;$env:PATH"
-          $compare = $env:TRACE_WINDOWS_ARM64 -eq 'true'
-          $modes = @('capped')
-          $comparisonDir = 'windows-arm64-connection-comparison'
-          $results = @()
-          if ($compare) {
-              $env:MERCURY_BENCHMARK_REQUEST_TRACE = '1'
-              $modes += 'uncapped'
-              New-Item -ItemType Directory -Path $comparisonDir -Force | Out-Null
-          }
-
-          # Complete both variants on one runner even if either benchmark fails
-          $PSNativeCommandUseErrorActionPreference = $false
-          foreach ($mode in $modes) {
-              $env:MERCURY_BENCHMARK_UNCAPPED = if ($mode -eq 'uncapped') { '1' } else { '0' }
-              $report = if ($mode -eq 'uncapped') { Join-Path $comparisonDir 'uncapped.md' } else { 'windows-arm64-results.md' }
-              New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
-              & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-before.log
-              Write-Host "Running Windows ARM64 benchmark ($mode connections)"
-              python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
-                --duration $env:BENCH_DURATION --mercury-version $version `
-                --output-format markdown,json --output $report 2>&1 | Tee-Object -FilePath logs/benchmark/benchmark-console.log
-              $exitCode = $LASTEXITCODE
-              if ($exitCode -eq 0) {
-                  python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report $report
-                  $exitCode = $LASTEXITCODE
-              }
-              $results += [PSCustomObject]@{ Mode = $mode; ExitCode = $exitCode }
-              if ($compare) {
-                  Move-Item -LiteralPath logs/benchmark -Destination (Join-Path $comparisonDir $mode)
-              }
-          }
-
-          if ($compare) {
-              @('### Windows ARM64 connection comparison', '', '| Connection budget | Result |', '|---|---|') | Add-Content $env:GITHUB_STEP_SUMMARY
-              foreach ($result in $results) {
-                  $status = if ($result.ExitCode -eq 0) { 'Passed' } else { "Failed (exit $($result.ExitCode))" }
-                  "| $($result.Mode) | $status |" | Add-Content $env:GITHUB_STEP_SUMMARY
-              }
-          }
-          if ($results | Where-Object ExitCode -ne 0) { throw 'Windows ARM64 benchmark failed. See the uploaded diagnostics.' }
+          python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
+            --duration $env:BENCH_DURATION --mercury-version $version `
+            --output-format markdown,json --output windows-arm64-results.md
+          if ($LASTEXITCODE -ne 0) { throw 'Windows ARM64 benchmark failed' }
+          python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report windows-arm64-results.md
+          if ($LASTEXITCODE -ne 0) { throw 'Benchmark report labeling failed' }
+      - name: Collect Windows Socket Diagnostics
+        if: failure() && steps.benchmark.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
+          & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-failure.log
       - name: Upload Benchmark Results and Diagnostics
         if: always()
         uses: actions/upload-artifact@v7
@@ -699,7 +660,6 @@ jobs:
           path: |
             windows-arm64-results.md
             windows-arm64-results.json
-            windows-arm64-connection-comparison/
             bin/unavailable.txt
             logs/benchmark/
           if-no-files-found: warn
