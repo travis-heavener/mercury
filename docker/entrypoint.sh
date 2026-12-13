@@ -4,26 +4,34 @@ set -e
 # CD into script directory
 cd "$(dirname "$0")/"
 
+# Verify container loader can start Mercury before installing test dependencies
+if ! ../bin/mercury -v; then
+    echo "Failed to run bin/mercury in this container. Check loader output above and rebuild for the target if needed." >&2
+    exit 1
+fi
+
 # Detect package manager
 chmod +x ../build_tools/tools/getpm
 PKG_MGR=$("../build_tools/tools/getpm")
-
-# Compare GLIBC versions
-glibc=$(ldd --version | grep -Po "\d+\.\d+$")
-
-if [[ "$glibc" != "$HOST_GLIBC" ]] && [ "$(printf '%s\n' "$glibc" "$HOST_GLIBC" | sort -V | head -n1)" = "$glibc" ]; then
-    echo "GLIBC version outdated ($glibc vs $HOST_GLIBC), aborting..."
-    exit 1
-fi
 
 # Install Python dependencies per distro
 python=python3
 case "$PKG_MGR" in
     apt)
         DEBIAN_FRONTEND=noninteractive apt-get update 1>/dev/null
+        # Fall back to pip when distro lacks Python Zstandard package
+        zstandard_package=python3-zstandard
+        if ! apt-cache show python3-zstandard >/dev/null 2>&1; then
+            zstandard_package=python3-venv
+        fi
         DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            python3 python3-brotli python3-zstandard python3-psutil \
+            python3 python3-brotli "$zstandard_package" python3-psutil \
             php-cgi php-fpm 1>/dev/null
+        if [[ "$zstandard_package" == python3-venv ]]; then
+            python3 -m venv --system-site-packages /tmp/mercury-test-venv
+            python=/tmp/mercury-test-venv/bin/python
+            "$python" -m pip install zstandard
+        fi
         ;;
     pacman)
         pacman -Syu --noconfirm 1>/dev/null

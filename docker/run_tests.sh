@@ -9,17 +9,15 @@ fi
 # CD into Mercury directory
 cd "$(dirname "$0")/../"
 
-# Grab current GLIBC version
-glibc=$(ldd --version | grep -Po "\d+\.\d+$")
-
 # Initialize Docker
 distros=(
-    ubuntu:24.04
+    ubuntu:22.04
+    ubuntu:26.04
+    debian:12
     debian:13
     archlinux:latest
-    kalilinux/kali-rolling
-    fedora:43
-    rockylinux:10 # CentOS 8+ & REHL replacement
+    fedora:45
+    rockylinux:10 # RHEL-compatible distro
 )
 
 # Allow CI to run one distro per matrix job
@@ -50,7 +48,6 @@ for img in "${distros[@]}"; do
     # Run the Docker container
     "${docker_cmd[@]}" run --rm \
         -v "$(pwd)":/workspace \
-        -e HOST_GLIBC="$glibc" \
         --network=host \
         "test-$tag"; then
         printf -v results "%s\n│ %24s : %-8s │" "$results" "$tag" "Success"
