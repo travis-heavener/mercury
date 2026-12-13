@@ -186,6 +186,8 @@ When fixing a bug or adding a feature:
 
 Run the suite as an unprivileged user. It requires Python 3.9+ and `psutil` (`python -m pip install psutil`); `wrk` and `hey` are optional. Defaults are five fresh-process trials per discovered server, ten seconds of measured load, fifty clients, and two hundred warmup requests per trial.
 
+CI explicitly uses the same pinned `hey` release for Windows, Ubuntu, and Alpine on both architectures. The workflow builds the client once per run, with cgo disabled so the Linux binaries run under either libc.
+
 ### Runtime setup and diagnostics
 
 The runner generates absolute-path configs in `logs/benchmark/` from templates in `tests/conf_files/benchmark/`, and binds IPv4 loopback ports 8080 (Mercury), 8082 (Apache), and 8084 (Nginx). Paths containing spaces are supported. Apache uses its installed modules, selecting event MPM on Linux and winnt MPM on Windows. On Windows, discovery searches real Chocolatey installations before PATH shims; executable overrides are available.
@@ -194,15 +196,17 @@ The runner generates absolute-path configs in `logs/benchmark/` from templates i
 
 Before each trial, the runner checks config syntax, starts a fresh server with stdin held open, and retains stdout/stderr in `logs/benchmark/<server>_startup.log`. A startup error reports the command, exit code, and log tails. Port conflicts fail before launching another process. The server and active memory sampler are stopped on failure; successful reports are written only after the requested trials complete. Missing optional Apache/Nginx binaries are listed as skipped; missing requested Mercury or an entirely empty run fails.
 
+CI builds `hey` with a per-host connection cap equal to request concurrency. If the Windows ARM64 benchmark fails, the results artifact includes a socket snapshot for diagnosing bind errors.
+
 ### Workloads and measurement
 
-Static fixtures under `tests/root/benchmark/` support `1k` (1 KiB), `64k` (64 KiB), and `1m` (1 MiB). The runner checks HTTP status and exact fixture bytes before timing, then performs warmup outside the measured memory/load window. The benchmark HTML fixture is checked out with LF line endings and binary fixtures bypass text conversion, preserving identical payload bytes across platforms. All load tools request uncompressed responses; `hey` also disables automatic compression and redirects. HTTP errors, socket errors, tool failures, and zero successful requests reject the trial.
+Static fixtures under `tests/root/benchmark/` support `1k` (1 KiB), `64k` (64 KiB), and `1m` (1 MiB). The runner checks HTTP status and exact fixture bytes before timing, then performs warmup outside the measured memory/load window. The benchmark HTML fixture is checked out with LF line endings and binary fixtures bypass text conversion, preserving identical payload bytes across platforms. All load tools request uncompressed responses. The `hey` client disables automatic compression and redirects and uses a five-second request timeout. HTTP errors, socket errors, tool failures, and zero successful requests reject the trial.
 
 The PHP fixture remains reserved for future backend benchmarks. `--payload php` is intentionally unavailable: the current configs do not configure PHP-FPM/FastCGI across all three servers, and benchmarking a served PHP source file would produce misleading results. Compression trials are also deferred.
 
-Mercury keeps 10 idle threads. Its runtime worker ceiling is `max(20, concurrency + 10)`; Apache uses that same ceiling for both event and winnt MPMs, with an explicit `ThreadLimit` for event MPM. At the default 50 clients, both threaded servers permit 60 workers. Ten spare slots allow connection turnover without queueing clients behind long-lived keep-alive sockets. Nginx uses event-driven worker processes (`auto` on Linux to scale across available CPU cores, `1` on Windows) and `max(1024, concurrency * 2)` connection slots, with `open_file_cache` enabled to cache open file descriptors and metadata similarly to Mercury's in-memory `FileCache`. These architectures differ; equal worker counts do not imply equal concurrency capacity. Keep-alive uses a 5-second timeout and a 10,000-request limit. Mercury writes access logs to the platform null device; Apache/Nginx disable access logging. Mercury still incurs log formatting/queue overhead.
+Mercury keeps 10 idle threads. Its runtime worker ceiling is `max(20, concurrency + 10)`. Linux Apache uses the same ceiling with an explicit `ThreadLimit` for event MPM. Windows Apache uses `max(150, concurrency + 10)` workers to leave extra connection turnover headroom. Nginx uses event-driven worker processes (`auto` on Linux to scale across available CPU cores, `1` on Windows) and `max(1024, concurrency * 2)` connection slots, with `open_file_cache` enabled to cache open file descriptors and metadata similarly to Mercury's in-memory `FileCache`. These architectures differ; equal worker counts do not imply equal concurrency capacity. Keep-alive uses a 5-second timeout and a 10,000-request limit. Mercury writes access logs to the platform null device; Apache/Nginx disable access logging. Mercury still incurs log formatting/queue overhead.
 
-Memory is sampled every 50 ms during load and sums parent plus recursive children. On Linux, proportional set size (PSS) is used where supported to account for shared resident pages without duplicate counting across master and worker processes; on Windows, working set RSS is used. The report includes average idle/load memory, the average of each trial's sampled peak memory, throughput, and mean/p50/p99 latency. Percentiles are averaged across trials rather than pooled. All valid trials contribute to arithmetic means; no automatic outlier filtering is applied. Host load, the Python client/GIL, OS differences, and Windows Nginx's implementation affect results. Compare servers within the same host/tool run; CI measurements are not a universal performance claim.
+Memory is sampled every 50 ms during load and sums parent plus recursive children. On Linux, proportional set size (PSS) is used where supported to account for shared resident pages without duplicate counting across master and worker processes; on Windows, working set RSS is used. The report includes average idle/load memory, the average of each trial's sampled peak memory, throughput, and mean/p50/p99 latency. Percentiles are averaged across trials rather than pooled. All valid trials contribute to arithmetic means; no automatic outlier filtering is applied. Host load, the load generator, OS differences, and Windows Nginx's implementation affect results. Compare servers within the same host/tool run; CI measurements are not a universal performance claim.
 
 ### Running locally
 
@@ -223,7 +227,7 @@ python3 build_tools/benchmark/benchmark.py --output-format markdown,json --outpu
 python3 -m unittest discover -s tests -p test_benchmark.py -v
 ```
 
-The native clean-checkout and 50-client keep-alive regressions run when a Mercury executable exists in `bin/`; otherwise those cases are skipped. Config regressions check worker ceilings at 1, 50, and 100 clients, including Apache event/winnt settings. Synthetic executable checks are POSIX-only; the workflow runs the native regression on both platforms.
+The native clean-checkout and 50-client keep-alive regressions run when a Mercury executable exists in `bin/`; otherwise those cases are skipped. Config regressions check worker ceilings at 1, 50, 100, and 200 clients, including Apache event/winnt settings. Synthetic executable checks are POSIX-only; the workflow runs the native regression on both platforms.
 
 ### Command-line options
 

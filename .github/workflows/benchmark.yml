@@ -205,9 +205,49 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
+  build-hey:
+    needs: resolve-target
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      CGO_ENABLED: '0'
+      GOTOOLCHAIN: local
+      HEY_VERSION: v0.1.5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: '1.27.5'
+          # Refresh Go cache when hey version, build recipe, or patch changes
+          cache-dependency-path: |
+            .github/workflows/benchmark.yml
+            build_tools/benchmark/hey-ci.patch
+      - name: Build Native Load Generators
+        shell: bash
+        run: |
+          source_dir=$(go mod download -json "github.com/rakyll/hey@$HEY_VERSION" | jq -er .Dir)
+          build_dir=$(mktemp -d)
+          cp -R "$source_dir/." "$build_dir/"
+          chmod u+w "$build_dir/requester" "$build_dir/requester/requester.go"
+          patch --fuzz=0 -d "$build_dir" -p1 < "$GITHUB_WORKSPACE/build_tools/benchmark/hey-ci.patch"
+          for target in windows-amd64 windows-arm64 linux-amd64 linux-arm64; do
+              output="$GITHUB_WORKSPACE/benchmark-tools/$target/hey"
+              if [[ "$target" == windows-* ]]; then output+=.exe; fi
+              mkdir -p "$(dirname "$output")"
+              # Keep Linux client independent of host libc for Alpine runs
+              GOOS="${target%-*}" GOARCH="${target#*-}" go -C "$build_dir" build \
+                  -mod=readonly -trimpath -buildvcs=false -o "$output" .
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-hey
+          path: benchmark-tools/
+          if-no-files-found: error
+          overwrite: true
+
   benchmark-linux:
-    needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    needs: [resolve-target, prepare-target, build-hey]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && needs.build-hey.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -227,8 +267,13 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y apache2 nginx wrk
+          sudo apt-get install -y apache2 nginx
           python -m pip install psutil
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: benchmark-hey
+          path: benchmark-tools
 
       - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
@@ -254,7 +299,10 @@ jobs:
           fi
 
           # Generate worker limits from client concurrency inside runner
+          chmod +x benchmark-tools/linux-amd64/hey
+          export PATH="$PWD/benchmark-tools/linux-amd64:$PATH"
           python -u build_tools/benchmark/benchmark.py \
+              --tool hey \
               --servers "$BENCH_SERVERS" \
               --trials "$BENCH_TRIALS" \
               --duration "$BENCH_DURATION" \
@@ -278,8 +326,8 @@ jobs:
           if-no-files-found: warn
 
   benchmark-linux-arm64:
-    needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    needs: [resolve-target, prepare-target, build-hey]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && needs.build-hey.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 45
     env:
@@ -299,8 +347,13 @@ jobs:
       - name: Install Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y apache2 nginx wrk
+          sudo apt-get install -y apache2 nginx
           python -m pip install psutil
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: benchmark-hey
+          path: benchmark-tools
 
       - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
@@ -339,7 +392,10 @@ jobs:
           fi
 
           # Generate worker limits from client concurrency inside runner
+          chmod +x benchmark-tools/linux-arm64/hey
+          export PATH="$PWD/benchmark-tools/linux-arm64:$PATH"
           python -u build_tools/benchmark/benchmark.py \
+              --tool hey \
               --servers "$BENCH_SERVERS" \
               --trials "$BENCH_TRIALS" \
               --duration "$BENCH_DURATION" \
@@ -363,15 +419,17 @@ jobs:
           if-no-files-found: warn
 
   benchmark-linux-musl:
-    needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    needs: [resolve-target, prepare-target, build-hey]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && needs.build-hey.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - arch: x86_64
+            go_arch: amd64
             runner: ubuntu-24.04
           - arch: arm64
+            go_arch: arm64
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -382,6 +440,10 @@ jobs:
       BENCH_DURATION: ${{ inputs.duration }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: benchmark-hey
+          path: benchmark-tools
       - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
         with:
@@ -399,7 +461,7 @@ jobs:
       - name: Run Alpine Benchmarks
         if: steps.availability.outputs.available == 'true'
         run: |
-          chmod +x bin/mercury-musl
+          chmod +x bin/mercury-musl "benchmark-tools/linux-${{ matrix.go_arch }}/hey"
           cp conf/default/mimes.conf conf/mimes.conf
           version="$RELEASE_TAG"
           if [ "$version" = build ]; then version=$(sed 's/^Mercury //' version.txt | tr -d '\r\n'); fi
@@ -408,12 +470,14 @@ jobs:
             --workdir /workspace \
             --env "BENCH_UID=$(id -u)" \
             --env BENCH_SERVERS --env BENCH_TRIALS --env BENCH_DURATION \
+            --env "HEY_DIR=/workspace/benchmark-tools/linux-${{ matrix.go_arch }}" \
             --env "BENCH_VERSION=$version" \
             alpine:3.24.4 sh -eu -c '
               apk add --no-cache apache2 nginx py3-psutil python3 su-exec
               adduser -D -u "$BENCH_UID" benchmark
+              export PATH="$HEY_DIR:$PATH"
               exec su-exec benchmark python3 -u build_tools/benchmark/benchmark.py \
-                --servers "$BENCH_SERVERS" --trials "$BENCH_TRIALS" \
+                --tool hey --servers "$BENCH_SERVERS" --trials "$BENCH_TRIALS" \
                 --duration "$BENCH_DURATION" --mercury-path bin/mercury-musl \
                 --mercury-version "$BENCH_VERSION" --output-format markdown,json \
                 --output musl-results.md
@@ -432,8 +496,8 @@ jobs:
           overwrite: true
 
   benchmark-windows:
-    needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    needs: [resolve-target, prepare-target, build-hey]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && needs.build-hey.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: windows-latest
     timeout-minutes: 45
     env:
@@ -459,6 +523,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed' }
           choco install apache-httpd nginx -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Server installation failed' }
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: benchmark-hey
+          path: benchmark-tools
 
       - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
@@ -486,8 +555,11 @@ jobs:
           }
 
           # Preserve argument boundaries without long PowerShell command chains
+          $heyDir = Join-Path $PWD 'benchmark-tools/windows-amd64'
+          $env:PATH = "$heyDir;$env:PATH"
           $benchmarkArgs = @(
               '--servers', $env:BENCH_SERVERS,
+              '--tool', 'hey',
               '--trials', $env:BENCH_TRIALS,
               '--duration', $env:BENCH_DURATION,
               '--mercury-version', $version,
@@ -516,8 +588,8 @@ jobs:
           if-no-files-found: warn
 
   benchmark-windows-arm64:
-    needs: [resolve-target, prepare-target]
-    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
+    needs: [resolve-target, prepare-target, build-hey]
+    if: ${{ !cancelled() && needs.resolve-target.result == 'success' && needs.build-hey.result == 'success' && (needs.prepare-target.result == 'success' || needs.prepare-target.result == 'failure') }}
     runs-on: windows-11-arm
     timeout-minutes: 45
     defaults:
@@ -540,6 +612,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed' }
           choco install apache-httpd nginx -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Server installation failed' }
+      - uses: actions/download-artifact@v7
+        with:
+          name: benchmark-hey
+          path: benchmark-tools
       - name: Download Benchmark Binary
         uses: actions/download-artifact@v7
         with:
@@ -555,6 +631,7 @@ jobs:
               'available=true' >> $env:GITHUB_OUTPUT
           }
       - name: Run Windows ARM64 Benchmark
+        id: benchmark
         if: steps.availability.outputs.available == 'true'
         run: |
           Copy-Item conf/default/mimes.conf conf/mimes.conf
@@ -564,12 +641,20 @@ jobs:
           }
           python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS
           if ($LASTEXITCODE -ne 0) { throw 'Emulated server verification failed' }
-          python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool python --trials $env:BENCH_TRIALS `
+          $heyDir = Join-Path $PWD 'benchmark-tools/windows-arm64'
+          $env:PATH = "$heyDir;$env:PATH"
+          python -u build_tools/benchmark/benchmark.py --servers $env:BENCH_SERVERS --tool hey --trials $env:BENCH_TRIALS `
             --duration $env:BENCH_DURATION --mercury-version $version `
             --output-format markdown,json --output windows-arm64-results.md
           if ($LASTEXITCODE -ne 0) { throw 'Windows ARM64 benchmark failed' }
           python build_tools/benchmark/benchmark_windows_arm.py --servers $env:BENCH_SERVERS --report windows-arm64-results.md
           if ($LASTEXITCODE -ne 0) { throw 'Benchmark report labeling failed' }
+      - name: Collect Windows Socket Diagnostics
+        if: failure() && steps.benchmark.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          New-Item -ItemType Directory -Path logs/benchmark -Force | Out-Null
+          & ./tests/windows_socket_diagnostics.ps1 *> logs/benchmark/windows-sockets-failure.log
       - name: Upload Benchmark Results and Diagnostics
         if: always()
         uses: actions/upload-artifact@v7
@@ -584,7 +669,7 @@ jobs:
           overwrite: true
 
   summarize-benchmarks:
-    needs: [resolve-target, prepare-target, benchmark-linux, benchmark-linux-arm64, benchmark-linux-musl, benchmark-windows, benchmark-windows-arm64]
+    needs: [resolve-target, prepare-target, build-hey, benchmark-linux, benchmark-linux-arm64, benchmark-linux-musl, benchmark-windows, benchmark-windows-arm64]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     steps:
@@ -605,6 +690,7 @@ jobs:
           RESOLVE_STATUS: ${{ needs.resolve-target.result }}
           RESOLVED_TARGET: ${{ needs.resolve-target.outputs.release_tag }}
           PREPARE_STATUS: ${{ needs.prepare-target.result }}
+          HEY_BUILD_STATUS: ${{ needs.build-hey.result }}
           LINUX_STATUS: ${{ needs.benchmark-linux.result }}
           LINUX_ARM_STATUS: ${{ needs.benchmark-linux-arm64.result }}
           MUSL_STATUS: ${{ needs.benchmark-linux-musl.result }}
@@ -633,7 +719,7 @@ jobs:
                   lines.extend([f'### {label}', '', unavailable.read_text(encoding='utf-8').strip(), ''])
               else:
                   status = os.environ[status_key]
-                  detail = f'No report produced (benchmark job: {status}; preparation: {os.environ["PREPARE_STATUS"]}; release resolution: {os.environ["RESOLVE_STATUS"]}).'
+                  detail = f'No report produced (benchmark job: {status}; hey build: {os.environ["HEY_BUILD_STATUS"]}; preparation: {os.environ["PREPARE_STATUS"]}; release resolution: {os.environ["RESOLVE_STATUS"]}).'
                   lines.extend([f'### {label}', '', detail, ''])
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
               summary.write('\n'.join(lines) + '\n')

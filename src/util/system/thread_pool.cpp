@@ -287,7 +287,16 @@ void ThreadPool::workerLoop(ThreadWrapper& thisThread) {
 
         {
             std::unique_lock<std::mutex> lock(queueMutex);
-            condition.wait(lock, [this] { return isStopping || !tasks.empty(); });
+            const auto hasWork = [this] { return isStopping || !tasks.empty(); };
+            if (thisThread.isTemporary) {
+                // Reuse temporary workers across keep-alive handoffs
+                if (!condition.wait_for(lock, std::chrono::seconds(1), hasWork)) {
+                    thisThread.isDone = true;
+                    return;
+                }
+            } else {
+                condition.wait(lock, hasWork);
+            }
             if (isStopping && tasks.empty()) return;
 
             const auto now = std::chrono::steady_clock::now();
@@ -348,10 +357,6 @@ void ThreadPool::workerLoop(ThreadWrapper& thisThread) {
             thisThread.isInUse = false;
             if (conf::IS_METRICS_ENABLED)
                 util::MetricsRegistry::getInstance().recordWorkerFinished();
-            if (thisThread.isTemporary && tasks.empty()) {
-                thisThread.isDone = true;
-                return;
-            }
         }
     }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.42.3] - 2026-12-12
+- Fix: release worker threads while established HTTP and HTTPS keep-alive connections wait for another request, preventing idle connections from starving active requests
+- CI: use native hey load generators with a connection budget matching request concurrency across benchmark targets
+
 ## [0.42.2] - 2026-12-06
 - Fix: update script now is overwritten by version from each release, restoring existing script if the update process fails
 

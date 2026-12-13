@@ -1,0 +1,4 @@
+--- a/requester/requester.go
++++ b/requester/requester.go
+@@ -243,0 +244 @@
++		MaxConnsPerHost:     b.C,
