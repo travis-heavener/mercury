@@ -160,7 +160,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Download Source Artifact
         if: env.RELEASE_TAG == 'build'
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: ${{ matrix.bundle }}${{ env.BUILD_RUN_ID }}
           path: source-binaries
@@ -260,7 +260,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -270,13 +270,13 @@ jobs:
           sudo apt-get install -y apache2 nginx
           python -m pip install psutil
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: benchmark-hey
           path: benchmark-tools
 
       - name: Download Benchmark Binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: benchmark-target-linux-x86_64-glibc
           path: bin
@@ -340,7 +340,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -350,13 +350,13 @@ jobs:
           sudo apt-get install -y apache2 nginx
           python -m pip install psutil
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: benchmark-hey
           path: benchmark-tools
 
       - name: Download Benchmark Binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: benchmark-target-linux-arm64-glibc
           path: bin
@@ -440,12 +440,12 @@ jobs:
       BENCH_DURATION: ${{ inputs.duration }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: benchmark-hey
           path: benchmark-tools
       - name: Download Benchmark Binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: benchmark-target-linux-${{ matrix.arch }}-musl
           path: bin
@@ -513,7 +513,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
@@ -524,13 +524,13 @@ jobs:
           choco install apache-httpd nginx -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Server installation failed' }
 
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: benchmark-hey
           path: benchmark-tools
 
       - name: Download Benchmark Binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: benchmark-target-windows-x64
           path: bin
@@ -602,7 +602,7 @@ jobs:
       BENCH_SERVERS: ${{ inputs.servers }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
           architecture: arm64
@@ -612,12 +612,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Python dependency installation failed' }
           choco install apache-httpd nginx -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Server installation failed' }
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           name: benchmark-hey
           path: benchmark-tools
       - name: Download Benchmark Binary
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: benchmark-target-windows-arm64
           path: bin
@@ -674,13 +674,13 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Download Result Artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: '*-benchmark-results'
           path: results
       - name: Download Target Artifacts
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           pattern: benchmark-target-*
@@ -759,13 +759,13 @@ jobs:
       # Download result artifacts from both benchmark jobs
 
       - name: Download Linux Results
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: linux-benchmark-results
           path: ./results/linux
 
       - name: Download Windows Results
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: windows-benchmark-results
           path: ./results/windows
