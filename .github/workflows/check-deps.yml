@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: "0 0 * * 0" # Check every Sunday at midnight
 
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-slim

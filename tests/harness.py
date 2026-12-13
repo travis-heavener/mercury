@@ -36,6 +36,7 @@ def mercury_bin() -> str:
 # Returns client TLS context w/ verification disabled (test certs are self-signed)
 def tls_context() -> ssl.SSLContext:
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
     return context

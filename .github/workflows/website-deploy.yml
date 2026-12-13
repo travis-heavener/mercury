@@ -28,6 +28,9 @@ on:
       - ".github/workflows/website-deploy.yml"
       - "vercel.json"
 
+permissions:
+  contents: read
+
 jobs:
   Website-Build:
     runs-on: ubuntu-latest

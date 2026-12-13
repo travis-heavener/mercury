@@ -9,10 +9,10 @@ from concurrent.futures import ThreadPoolExecutor
 import gzip
 import os
 import socket
-import ssl
 import subprocess
 import sys
 
+from harness import tls_context
 
 # Assertions implement test failures; optimized Python would silently remove them.
 if not __debug__:
@@ -30,10 +30,7 @@ class Connection:
     def __init__(self, host, port, tls=False, source=None):
         sock = socket.create_connection((host, port), timeout=5, source_address=source)
         if tls:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-            # The fixture server uses a locally generated, self-signed certificate.
-            context.check_hostname = False
-            context.verify_mode = ssl.CERT_NONE
+            context = tls_context()
             sock = context.wrap_socket(sock, server_hostname=host)
         self.socket = sock
         self.reader = sock.makefile("rb")
