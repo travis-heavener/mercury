@@ -1,5 +1,8 @@
 # Changelog
 
+## [0.42.4] - 2026-12-26
+- Changed: LLVM MinGW bump from 20261202 to 20261215
+
 ## [0.42.3] - 2026-12-12
 - Fix: release worker threads while established HTTP and HTTPS keep-alive connections wait for another request, preventing idle connections from starving active requests
 - CI: use native hey load generators with a connection budget matching request concurrency across benchmark targets
